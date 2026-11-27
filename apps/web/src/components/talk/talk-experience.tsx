@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUp,
   Check,
+  ChevronDown,
   Copy,
   Gavel,
   Landmark,
@@ -94,7 +95,12 @@ function VoiceOrb({
 }) {
   const lg = size === "lg";
   return (
-    <div className={cn("relative flex shrink-0 items-center justify-center", lg ? "h-36 w-36" : "h-14 w-14")}>
+    <div
+      className={cn(
+        "relative flex shrink-0 items-center justify-center",
+        lg ? "h-32 w-32 [@media(max-height:760px)]:h-24 [@media(max-height:760px)]:w-24" : "h-14 w-14",
+      )}
+    >
       {(recording || speaking) && (
         <>
           <span className="ata-pulse-ring absolute inset-0 rounded-full border-2 border-accent/40" />
@@ -114,7 +120,9 @@ function VoiceOrb({
         aria-label={speaking ? "Stop speaking" : recording ? "Stop listening" : "Start talking"}
         className={cn(
           "relative z-10 flex items-center justify-center rounded-full text-white transition-all duration-200",
-          lg ? "h-24 w-24 shadow-ring" : "h-12 w-12",
+          lg
+            ? "h-20 w-20 shadow-ring [@media(max-height:760px)]:h-16 [@media(max-height:760px)]:w-16"
+            : "h-12 w-12",
           recording
             ? "scale-105 bg-primary text-primary-foreground"
             : speaking
@@ -131,7 +139,7 @@ function VoiceOrb({
             ))}
           </span>
         ) : (
-          <Mic className={lg ? "h-9 w-9" : "h-5 w-5"} strokeWidth={2} />
+          <Mic className={lg ? "h-7 w-7" : "h-5 w-5"} strokeWidth={2} />
         )}
       </button>
     </div>
@@ -171,6 +179,38 @@ function AssistantActions({
         {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
         {copied ? "Copied" : "Copy"}
       </button>
+    </div>
+  );
+}
+
+function AnswerDetails({ details }: { details: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-muted transition hover:border-accent/40 hover:text-accent"
+      >
+        {open ? "Hide full explanation" : "Show full explanation"}
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-3 border-t border-border/60 pt-3">
+              <Markdown text={details} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -429,6 +469,9 @@ export function TalkExperience({
                             </div>
                           </div>
                         )}
+                        {typeof m.structured?.details === "string" && m.structured.details.trim() && (
+                          <AnswerDetails details={m.structured.details} />
+                        )}
                       </div>
                     )}
                     <AssistantActions message={m} speakingId={speakingId} onSpeak={speakMessage} />
@@ -449,34 +492,34 @@ export function TalkExperience({
           </div>
         </div>
       ) : (
-        <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-6">
+        <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-3">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
             className="flex w-full max-w-2xl flex-col items-center text-center"
           >
-            <span className="label-mono mb-5 inline-flex items-center gap-2 text-muted">
+            <span className="label-mono mb-3 inline-flex items-center gap-2 text-muted [@media(max-height:700px)]:hidden">
               <span className="h-1.5 w-1.5 bg-accent" /> Awaaz · Tathya · Adhikar
             </span>
-            <h1 className="font-display text-4xl font-semibold tracking-[-0.035em] md:text-[52px] md:leading-[1.05]">
+            <h1 className="font-display text-[clamp(28px,5vh,48px)] font-semibold leading-[1.05] tracking-[-0.035em]">
               {firstName ? `Namaste, ${firstName}.` : "Namaste."}
               <br />
               <span className="text-accent">Know your rights.</span>
             </h1>
-            <p className="mt-3 max-w-md text-[15px] leading-relaxed text-muted">
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted [@media(max-height:760px)]:hidden">
               Speak or type in your language. A.T.A. asks what it needs, then answers with the Constitution, the right law and official links.
             </p>
 
-            <div className="my-8">
+            <div className="my-[3vh]">
               <VoiceOrb size="lg" recording={recording} speaking={speaking} loading={loading} onClick={onOrbClick} />
-              <p className="mt-3 text-xs font-semibold text-muted">{statusLabel}</p>
+              <p className="mt-2 text-xs font-semibold text-muted">{statusLabel}</p>
               {recording && voice.transcript && (
-                <p className="mx-auto mt-3 max-w-sm text-sm italic text-foreground/80">“{voice.transcript}”</p>
+                <p className="mx-auto mt-2 max-w-sm text-sm italic text-foreground/80">“{voice.transcript}”</p>
               )}
             </div>
 
-            <div className="grid w-full gap-2.5 sm:grid-cols-2">
+            <div className="grid w-full gap-2 sm:grid-cols-2">
               {SUGGESTIONS.map((s, i) => {
                 const Icon = s.icon;
                 return (
@@ -487,14 +530,14 @@ export function TalkExperience({
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.15 + i * 0.06 }}
                     onClick={() => void send(s.text)}
-                    className="group flex items-start gap-3 rounded-xl border border-border bg-surface p-3.5 text-left transition hover:border-accent"
+                    className="group flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-left transition hover:border-accent"
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent transition group-hover:bg-accent group-hover:text-accent-foreground">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent transition group-hover:bg-accent group-hover:text-accent-foreground">
                       <Icon className="h-4 w-4" />
                     </span>
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold">{s.label}</span>
-                      <span className="mt-0.5 line-clamp-1 block text-xs text-muted">{s.text}</span>
+                      <span className="mt-0.5 line-clamp-1 block text-xs text-muted [@media(max-height:600px)]:hidden">{s.text}</span>
                     </span>
                   </motion.button>
                 );
@@ -539,7 +582,7 @@ export function TalkExperience({
               <ArrowUp className="h-4 w-4" strokeWidth={2.5} />
             </button>
           </form>
-          <p className="mt-2 text-center text-[11px] text-muted">
+          <p className="mt-2 text-center text-[11px] text-muted [@media(max-height:600px)]:hidden">
             {hasChat ? statusLabel + " · " : ""}General legal information, not a substitute for a lawyer.
           </p>
         </div>

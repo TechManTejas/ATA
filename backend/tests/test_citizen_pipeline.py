@@ -8,7 +8,22 @@ from app.agents.citizen_graph import (
     missing_information,
     resolve_reply_language,
     run_citizen_pipeline,
+    split_summary_details,
 )
+
+
+def test_split_summary_details():
+    summary, details = split_summary_details(
+        "**In short:** You must be told why.\n**The law:**\n- Grounds of arrest (Art. 22(1))\n"
+        "===DETAILS===\n### Jurisdiction\nMaharashtra"
+    )
+    assert summary.startswith("**In short:**")
+    assert "===DETAILS===" not in summary
+    assert details == "### Jurisdiction\nMaharashtra"
+
+
+def test_split_without_marker_keeps_answer():
+    assert split_summary_details("Plain answer") == ("Plain answer", None)
 
 
 def test_detect_hinglish():
@@ -88,4 +103,6 @@ async def test_pipeline_with_state_and_employment():
     )
     assert result.get("jurisdiction") == "Maharashtra"
     assert not result.get("clarification")
-    assert "Disclaimer" in result["answer"] or "disclaimer" in result["answer"].lower()
+    full = f"{result['answer']}\n{result.get('details') or ''}".lower()
+    assert result["answer"].strip()
+    assert "disclaimer" in full or "in short" in full

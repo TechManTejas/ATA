@@ -8,6 +8,7 @@ import { SUPPORTED_LANGUAGES, type Conversation } from "@ata/shared-types";
 import { api } from "@/lib/api";
 import { notifyConversationsChanged } from "@/lib/events";
 import { buttonVariants } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 function langName(code?: string | null) {
   return SUPPORTED_LANGUAGES.find((l) => l.code === code)?.native || code?.toUpperCase() || "";
@@ -26,6 +27,7 @@ export default function HistoryPage() {
   const [items, setItems] = useState<Conversation[] | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   async function load() {
     try {
@@ -42,7 +44,14 @@ export default function HistoryPage() {
   }, []);
 
   async function remove(id: string) {
-    if (!confirm("Delete this conversation permanently?")) return;
+    const title = items?.find((c) => c.id === id)?.title;
+    const ok = await confirm({
+      title: "Delete this conversation?",
+      description: `${title ? `"${title}" ` : "This conversation "}and all its messages will be permanently removed.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     setItems((cur) => cur?.filter((c) => c.id !== id) ?? null);
     await api.deleteConversation(id).catch(() => undefined);
     notifyConversationsChanged();

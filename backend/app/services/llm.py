@@ -97,10 +97,17 @@ class StubLLMProvider:
                 "**Disclaimer:** A.T.A. सामान्य कायदेशीर माहिती देते."
             )
         return (
-            f"**Jurisdiction:** {jurisdiction}\n\n"
-            f"**Resources:**\n{source_lines}\n\n"
-            "Ask for dues in writing, check your state labour office / Shram Suvidha, "
-            "and consult a labour lawyer if needed.\n\n"
+            "**In short:** You can demand your unpaid dues in writing and escalate to the labour authorities.\n\n"
+            "**The law:**\n"
+            "- Article 21 and Article 23, Constitution of India — right to livelihood; no forced or unpaid labour.\n"
+            "- Section 17, Code on Wages, 2019 — wages must be paid within the prescribed time.\n\n"
+            "**Do this now:**\n"
+            "1. Send a written demand for dues to your employer and keep a copy.\n"
+            "2. File a complaint with your state labour office or on Shram Suvidha.\n\n"
+            "===DETAILS===\n\n"
+            f"### Jurisdiction\n{jurisdiction}\n\n"
+            f"### Resources\n{source_lines}\n\n"
+            "### Next steps\nConsult a labour lawyer or your District Legal Services Authority for free legal aid.\n\n"
             "**Disclaimer:** A.T.A. provides general legal information, not professional counsel."
         )
 

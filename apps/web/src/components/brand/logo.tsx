@@ -41,7 +41,11 @@ export function Logo({
         >
           A.T.A.
         </span>
-        {showTagline && <span className="label-mono mt-1 block text-muted">Awaaz · Tathya · Adhikar</span>}
+        {showTagline && (
+          <span className="label-mono mt-1 block whitespace-nowrap !text-[9.5px] !tracking-[0.08em] text-muted">
+            Awaaz · Tathya · Adhikar
+          </span>
+        )}
       </span>
     </span>
   );

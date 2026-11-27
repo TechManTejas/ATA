@@ -107,6 +107,30 @@ function SourceChips({ citations, c }: { citations: Citation[]; c: Palette }) {
   );
 }
 
+function AnswerDetails({ details, c }: { details: string; c: Palette }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2, borderRadius: radius.md, paddingVertical: 5, paddingHorizontal: 10 }}
+      >
+        <Text style={{ fontSize: 12, fontWeight: "600", color: c.muted }}>
+          {open ? "Hide full explanation" : "Show full explanation"}
+        </Text>
+        <Text style={{ fontSize: 10, color: c.muted }}>{open ? "▲" : "▼"}</Text>
+      </Pressable>
+      {open && (
+        <View style={{ marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: c.border }}>
+          <Markdown text={details} c={c} />
+        </View>
+      )}
+    </View>
+  );
+}
+
 export default function TalkScreen() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
@@ -277,6 +301,9 @@ export default function TalkScreen() {
                     <View style={{ backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.lg, padding: 14 }}>
                       <Markdown text={item.content} c={c} />
                       {item.citations && item.citations.length > 0 && <SourceChips citations={item.citations} c={c} />}
+                      {typeof item.structured?.details === "string" && item.structured.details.trim() !== "" && (
+                        <AnswerDetails details={item.structured.details} c={c} />
+                      )}
                     </View>
                   )}
                   <Pressable onPress={() => speakMessage(item)} style={{ alignSelf: "flex-start", marginTop: 6, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8 }}>

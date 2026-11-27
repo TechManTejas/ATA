@@ -44,51 +44,54 @@ export default function RegisterPage() {
 
   return (
     <AuthLayout>
-      <h1 className="font-display text-3xl font-semibold tracking-tight">Create your account</h1>
-      <p className="mt-2 text-sm text-muted">Free, private, and ready in under a minute.</p>
+      <h1 className="font-display text-[28px] font-semibold tracking-tight">Create your account</h1>
+      <p className="mt-1 text-sm text-muted">Free, private, and ready in under a minute.</p>
 
-      <form onSubmit={onSubmit} className="mt-8 space-y-4">
+      <form onSubmit={onSubmit} className="mt-5 space-y-3">
         <Field label="Full name">
-          <Input autoComplete="name" placeholder="Priya Sharma" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+          <Input className="h-10" autoComplete="name" placeholder="Priya Sharma" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
         </Field>
         <Field label="Email">
-          <Input type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <Input className="h-10" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
-        <Field label="Password">
-          <Input
-            type="password"
-            autoComplete="new-password"
-            placeholder="At least 8 characters"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            minLength={8}
-            required
-          />
-          <div className="mt-2 grid grid-cols-3 gap-1.5">
-            {[1, 2, 3].map((i) => (
-              <span
-                key={i}
-                className={cn(
-                  "h-1 rounded-full transition",
-                  strength >= i ? (strength === 1 ? "bg-danger" : strength === 2 ? "bg-rose" : "bg-success") : "bg-surface-2",
-                )}
-              />
-            ))}
-          </div>
-        </Field>
-        <Field label="Preferred language">
-          <Select value={language} onChange={(e) => setLanguage(e.target.value)}>
-            {SUPPORTED_LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.name} · {l.native}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Password">
+            <Input
+              className="h-10"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Min. 8 characters"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={8}
+              required
+            />
+            <div className="mt-1.5 grid grid-cols-3 gap-1">
+              {[1, 2, 3].map((i) => (
+                <span
+                  key={i}
+                  className={cn(
+                    "h-0.5 rounded-full transition",
+                    strength >= i ? (strength === 1 ? "bg-danger" : strength === 2 ? "bg-rose" : "bg-success") : "bg-surface-2",
+                  )}
+                />
+              ))}
+            </div>
+          </Field>
+          <Field label="Language">
+            <Select className="h-10" value={language} onChange={(e) => setLanguage(e.target.value)}>
+              {SUPPORTED_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.native}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
         <button
           type="button"
           onClick={() => setAccepted((a) => !a)}
-          className="flex w-full items-start gap-3 rounded-xl border border-border bg-surface p-3 text-left text-xs leading-relaxed text-muted transition hover:border-accent/40"
+          className="flex w-full items-start gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 text-left text-xs leading-relaxed text-muted transition hover:border-accent/40"
         >
           <span
             className={cn(
@@ -98,16 +101,15 @@ export default function RegisterPage() {
           >
             {accepted && <Check className="h-3 w-3" strokeWidth={3} />}
           </span>
-          I accept the privacy notice. A.T.A. provides general legal information, not professional legal advice, and
-          never trains on my conversations without consent.
+          I accept the privacy notice. A.T.A. gives general legal information, not legal advice.
         </button>
-        {error && <p className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
-        <Button size="lg" className="w-full" disabled={loading}>
+        {error && <p className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
+        <Button className="w-full" disabled={loading}>
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Create account <ArrowRight className="h-4 w-4" /></>}
         </Button>
       </form>
 
-      <p className="mt-8 text-center text-sm text-muted">
+      <p className="mt-5 text-center text-sm text-muted">
         Already have an account?{" "}
         <Link href="/login" className="font-semibold text-accent hover:underline">
           Sign in

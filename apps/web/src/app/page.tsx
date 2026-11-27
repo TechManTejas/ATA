@@ -20,6 +20,30 @@ const features = [
   { icon: ShieldCheck, title: "Private by design", body: "Deletable history, and no training on your conversations without consent." },
 ];
 
+const pillars = [
+  {
+    letter: "A",
+    word: "Awaaz",
+    native: "आवाज़",
+    meaning: "Your Voice",
+    body: "Speak your problem the way you would to a friend, in your own language. No forms, no legal jargon.",
+  },
+  {
+    letter: "T",
+    word: "Tathya",
+    native: "तथ्य",
+    meaning: "Your Knowledge",
+    body: "Facts you can trust: the Constitution, the exact Act and section, and official sources, every time.",
+  },
+  {
+    letter: "A",
+    word: "Adhikar",
+    native: "अधिकार",
+    meaning: "Your Rights",
+    body: "Clear next steps to claim what is yours: the right office, helpline and complaint to file.",
+  },
+];
+
 const stats = [
   { value: "13", label: "Indian languages" },
   { value: "24/7", label: "Always available" },
@@ -126,6 +150,40 @@ export default function Home() {
             </div>
           </div>
         </motion.div>
+      </section>
+
+      <section className="border-t border-border">
+        <div className="mx-auto max-w-6xl px-5 py-20">
+          <h2 className="mt-5 font-display text-[40px] font-semibold leading-[1.05] tracking-[-0.035em] md:text-[64px]">
+            Awaaz. Tathya. Adhikar.
+          </h2>
+          <p className="mt-3 font-display text-2xl tracking-[-0.02em] text-accent md:text-[32px]">
+            Your Voice. Your Knowledge. Your Rights.
+          </p>
+
+          <div className="mt-14 grid gap-10 md:grid-cols-3">
+            {pillars.map((p) => (
+              <motion.div
+                key={p.word}
+                initial={{ opacity: 0, y: 10 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-60px" }}
+                className="border-t-2 border-accent pt-5"
+              >
+                <div className="flex items-baseline gap-4">
+                  <span className="font-display text-6xl font-semibold leading-none text-accent">{p.letter}</span>
+                  <div>
+                    <p className="font-display text-2xl font-semibold tracking-[-0.02em]">{p.word}</p>
+                    <p className="label-mono mt-1 text-muted">
+                      {p.native} · {p.meaning}
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-4 text-sm leading-relaxed text-muted">{p.body}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
       </section>
 
       <section className="border-y border-border bg-surface">

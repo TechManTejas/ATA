@@ -28,6 +28,8 @@ async def main() -> None:
         for c in (reply.get("citations") or [])[:4]:
             print("  -", c.get("title"), "|", (c.get("source_url") or "")[:80])
         print("---\n" + (reply.get("content") or "")[:900])
+        details = (reply.get("structured") or {}).get("details") or ""
+        print(f"--- DETAILS ({len(details)} chars)\n" + details[:600])
 
 
 asyncio.run(main())

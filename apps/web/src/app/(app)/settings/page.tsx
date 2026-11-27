@@ -8,6 +8,7 @@ import { api, clearTokens } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { getAutoSpeak, setAutoSpeakPref } from "@/lib/events";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Select } from "@/components/ui/input";
 import { ThemeSegmented } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
@@ -72,6 +73,7 @@ function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
 export default function SettingsPage() {
   const { user, refreshUser, logout } = useAuth();
   const router = useRouter();
+  const confirm = useConfirm();
   const [language, setLanguage] = useState(user?.preferred_language || "en");
   const [voiceConsent, setVoiceConsent] = useState(!!user?.voice_consent);
   const [autoSpeak, setAutoSpeak] = useState(true);
@@ -95,7 +97,13 @@ export default function SettingsPage() {
   }
 
   async function deleteAccount() {
-    if (!confirm("Permanently delete your account and all conversations? This cannot be undone.")) return;
+    const ok = await confirm({
+      title: "Delete your account?",
+      description: "Your account and every conversation will be permanently deleted. This cannot be undone.",
+      confirmLabel: "Delete account",
+      destructive: true,
+    });
+    if (!ok) return;
     const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
     const token = localStorage.getItem("ata_access");
     await fetch(`${API_URL}/api/auth/me`, {

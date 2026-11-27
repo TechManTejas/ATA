@@ -81,6 +81,7 @@ async def run_assistant_turn(
             "uncertainty": result.get("uncertainty"),
             "language": result.get("language"),
             "kind": "clarification" if result.get("clarification") else "legal_answer",
+            "details": result.get("details"),
         }
         return Message(
             conversation_id=conversation.id,

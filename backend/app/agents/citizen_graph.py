@@ -107,6 +107,7 @@ class CitizenState(TypedDict, total=False):
     clarification: str | None
     sources: list[dict[str, Any]]
     answer: str
+    details: str | None
     validated: bool
     uncertainty: str | None
 
@@ -554,15 +555,21 @@ async def run_citizen_pipeline(
                 "Constitution of India (legislative.gov.in / india.gov.in), India Code, "
                 " egazette, labour.gov.in, Shram Suvidha, SCI judgments, High Courts, state labour departments. "
                 "Never invent section numbers, case names, or URLs — only cite what search/corpus supports. "
-                "Include relevant Constitution articles when they apply (e.g. Art. 14, 19, 21, 23, 39, 43). "
-                "Also cite applicable statutes (e.g. Code on Wages 2019, Payment of Wages Act, state rules). "
-                "Keep the reply concise. Do NOT include an Understanding/recap of the user's message. "
-                "Structure:\n"
-                "1) Jurisdiction (state/forum)\n"
-                "2) Constitution & law (short bullets with article/section if known)\n"
-                "3) Resources (markdown links to official pages found via search)\n"
-                "4) Next steps (2–4 practical actions)\n"
-                "5) One-line Disclaimer\n"
+                "Cite precisely: 'Art. 22(1), Constitution of India', 'S. 35, BNSS 2023', 'S. 18, Code on Wages 2019'. "
+                "Criminal law changed on 1 July 2024: IPC → Bharatiya Nyaya Sanhita (BNS) 2023, "
+                "CrPC → Bharatiya Nagarik Suraksha Sanhita (BNSS) 2023, Evidence Act → Bharatiya Sakshya Adhiniyam (BSA) 2023. "
+                "Cite the NEW section first and the old one in brackets, e.g. 'S. 47, BNSS 2023 (old S. 50 CrPC)'. "
+                "Do NOT include an Understanding/recap of the user's message.\n\n"
+                "OUTPUT FORMAT — two parts separated by a line containing exactly ===DETAILS===\n"
+                "PART 1 (summary, max ~90 words, this is what the user sees and hears first):\n"
+                "**In short:** one plain sentence that directly answers the question.\n"
+                "**The law:** 3–5 bullets; each bullet is one short right/rule ending with its exact citation in brackets.\n"
+                "**Do this now:** 2–3 numbered, concrete actions (office, helpline, document).\n"
+                "No links, no disclaimer in part 1.\n"
+                "===DETAILS===\n"
+                "PART 2 (full explanation): ### Jurisdiction, ### Constitution & law (detailed bullets with citations, "
+                "landmark judgments only if verified), ### Resources (markdown links to official pages), "
+                "### Next steps, then a one-line disclaimer.\n"
                 f"{lang_instruction}"
             ),
         },
@@ -623,9 +630,27 @@ async def run_citizen_pipeline(
             "Live search / corpus returned no verifiable links for these facts. "
             "Treat guidance as general and verify on official portals."
         )
-    state["answer"] = answer
+    summary, details = split_summary_details(answer)
+    state["answer"] = summary
+    state["details"] = details
     state["validated"] = True
     return state
+
+
+DETAILS_MARKER = re.compile(r"^\s*=+\s*DETAILS\s*=+\s*$", re.IGNORECASE | re.MULTILINE)
+
+
+def split_summary_details(answer: str) -> tuple[str, str | None]:
+    """Split the LLM answer into the short summary and the optional full explanation."""
+    text = (answer or "").strip()
+    match = DETAILS_MARKER.search(text)
+    if not match:
+        return text, None
+    summary = text[: match.start()].strip()
+    details = text[match.end() :].strip() or None
+    if not summary:
+        return details or text, None
+    return summary, details
 
 
 def build_langgraph():
