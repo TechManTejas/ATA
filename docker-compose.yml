@@ -1,0 +1,4 @@
+# Convenience entrypoint — run from the repo root:
+#   docker compose up --build
+include:
+  - path: infrastructure/docker/docker-compose.yml

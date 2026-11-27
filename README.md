@@ -16,16 +16,11 @@ Multilingual, voice-first Indian legal intelligence platform.
 See [docs/setup.md](docs/setup.md).
 
 ```bash
-docker compose -f infrastructure/docker/docker-compose.yml up -d postgres redis
-cd backend && python -m venv .venv && .venv\Scripts\activate
-pip install -r requirements.txt
-alembic upgrade head
-python -m app.scripts.seed
-uvicorn app.main:app --reload --port 8000
-
-# new terminal
-pnpm install
-pnpm --filter @ata/web dev
+cp .env.example .env   # add GEMINI_API_KEY for live answers
+docker compose up --build
 ```
+
+Opens **web** at http://localhost:3000 and **API** at http://localhost:8000/docs  
+(Postgres + Redis + API + Web — mobile is separate.)
 
 Track progress in [BUILD_STATUS.md](BUILD_STATUS.md).

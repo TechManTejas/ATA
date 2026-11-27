@@ -1,25 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Space_Grotesk } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import "@fontsource/space-grotesk/400.css";
+import "@fontsource/space-grotesk/500.css";
+import "@fontsource/space-grotesk/600.css";
+import "@fontsource/space-grotesk/700.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import { ThemeProvider, themeInitScript } from "@/lib/theme";
 import "./globals.css";
-
-const display = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-display",
-  weight: ["400", "500", "600", "700"],
-});
-
-const body = Geist({
-  subsets: ["latin"],
-  variable: "--font-body",
-});
-
-const mono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-});
 
 export const metadata: Metadata = {
   title: "A.T.A. — Awaaz. Tathya. Adhikar.",
@@ -40,7 +29,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${display.variable} ${body.variable} ${mono.variable} font-sans antialiased`}>
+      <body
+        className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased`}
+        style={
+          {
+            "--font-display": '"Space Grotesk", "Segoe UI", sans-serif',
+            "--font-body": "var(--font-geist-sans), 'Segoe UI', sans-serif",
+            "--font-mono": "var(--font-geist-mono), ui-monospace, monospace",
+          } as React.CSSProperties
+        }
+      >
         <ThemeProvider>
           <AuthProvider>
             <ConfirmProvider>{children}</ConfirmProvider>
