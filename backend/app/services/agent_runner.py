@@ -53,6 +53,15 @@ async def run_assistant_turn(
             prior_intent=prior_intent if isinstance(prior_intent, str) else None,
             prior_missing_field=prior_missing if isinstance(prior_missing, str) else None,
             clarification_attempts=clarification_attempts,
+            prior_answer=(
+                {
+                    "content": prior_assistant.content,
+                    "details": prior_struct.get("details"),
+                    "citations": prior_assistant.citations or [],
+                }
+                if prior_assistant is not None and prior_struct.get("kind") == "legal_answer"
+                else None
+            ),
         )
         if result.get("jurisdiction"):
             conversation.jurisdiction = result["jurisdiction"]

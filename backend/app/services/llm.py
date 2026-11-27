@@ -37,6 +37,8 @@ class StubLLMProvider:
         mode = kwargs.get("mode", "citizen")
         if mode == "clarify":
             return self._clarify(kwargs.get("structured_context") or {})
+        if mode == "translate":
+            return next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
         if mode == "student":
             user_text = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
             return self._student(user_text)

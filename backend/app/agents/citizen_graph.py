@@ -66,6 +66,35 @@ WEAK_UTTERANCE = re.compile(
 INDIC_LANGS = {"mr", "hi", "bn", "ta", "te", "kn", "ml", "gu", "pa", "or", "as", "ur"}
 INDIC_SCRIPT = re.compile(r"[\u0900-\u097F\u0980-\u09FF\u0A00-\u0D7F\u0600-\u06FF]")
 
+# Language names in Latin, Devanagari (incl. transliterated speech-to-text) and native script
+LANG_NAME_PATTERNS: list[tuple[str, str]] = [
+    ("en", r"\benglish\b|\bangrezi\b|\bangreji\b|\bangrezee\b|इंग्लिश|इंग्लीश|अंग्रेज़ी|अंग्रेजी|इंग्रजी"),
+    ("hi", r"\bhindi\b|हिंदी|हिन्दी"),
+    ("mr", r"\bmarathi\b|मराठी"),
+    ("bn", r"\bbengali\b|\bbangla\b|बंगाली|বাংলা"),
+    ("ta", r"\btamil\b|தமிழ்|तमिल"),
+    ("te", r"\btelugu\b|తెలుగు|तेलुगु"),
+    ("kn", r"\bkannada\b|ಕನ್ನಡ|कन्नड़|कन्नड"),
+    ("ml", r"\bmalayalam\b|മലയാളം|मलयालम"),
+    ("gu", r"\bgujarati\b|ગુજરાતી|गुजराती"),
+    ("pa", r"\bpunjabi\b|ਪੰਜਾਬੀ|पंजाबी"),
+    ("or", r"\bodia\b|\boriya\b|ଓଡ଼ିଆ|ओड़िया|उड़िया"),
+    ("as", r"\bassamese\b|অসমীয়া|असमिया"),
+    ("ur", r"\burdu\b|اردو|उर्दू"),
+]
+# Word right before / after the language name that marks it as a request ("in English", "हिंदी में")
+LANG_CUE_BEFORE = re.compile(r"(?:\b(?:in|into|to)|इन|इंटू|टू)\s*$", re.IGNORECASE)
+LANG_CUE_AFTER = re.compile(
+    r"^\s*(?:(?:me|mein|mai|mei|madhe|madhye|mdhe|language|bhasha|please|pls)\b|में|मे|मध्ये|मधे|भाषा|लैंग्वेज|प्लीज)",
+    re.IGNORECASE,
+)
+LANG_CUE_ANYWHERE = re.compile(r"\b(translate|convert)\b|ट्रांसलेट|कन्वर्ट|अनुवाद|भाषांतर", re.IGNORECASE)
+TRANSLATE_CUE = re.compile(
+    r"\b(this|it|that|above|answer|text|convert|translate|same|again|ye|yeh|ise|isko|isse|he|hech)\b|"
+    r"ये|यह|इसे|इसको|दिस|इट|टेक्स्ट|कन्वर्ट|ट्रांसलेट|हे\b|उत्तर|जवाब",
+    re.IGNORECASE,
+)
+
 STATE_PATTERNS = [
     (r"\bmaharashtra\b|\bpune\b|\bmumbai\b|\bमहाराष्ट्र\b|\bपुणे\b|\bमुंबई\b", "Maharashtra"),
     (r"\bkarnataka\b|\bbengaluru\b|\bbangalore\b|\bकर्नाटक\b", "Karnataka"),
@@ -208,6 +237,40 @@ def resolve_reply_language(user_text: str, language_hint: str = "en") -> str:
     return detected
 
 
+def requested_language(text: str) -> str | None:
+    """Language the user explicitly asks for ("in English", "इंग्लिश में दीजिए"), else None."""
+    t = (text or "").strip()
+    if not t:
+        return None
+    anywhere = bool(LANG_CUE_ANYWHERE.search(t))
+    best: tuple[int, str] | None = None
+    for code, pattern in LANG_NAME_PATTERNS:
+        for m in re.finditer(pattern, t, re.IGNORECASE):
+            if not (
+                anywhere
+                or LANG_CUE_BEFORE.search(t[: m.start()])
+                or LANG_CUE_AFTER.search(t[m.end() :])
+            ):
+                continue
+            # Last-mentioned language wins: "convert this Hindi into English" → en
+            if best is None or m.start() > best[0]:
+                best = (m.start(), code)
+    return best[1] if best else None
+
+
+def is_translation_request(text: str) -> bool:
+    """A follow-up that only asks to restate the previous answer in another language."""
+    if not requested_language(text):
+        return False
+    words = len((text or "").split())
+    return words <= 15 or (words <= 30 and bool(TRANSLATE_CUE.search(text)))
+
+
+def is_roman_script(text: str) -> bool:
+    t = text or ""
+    return bool(re.search(r"[A-Za-z]", t)) and not INDIC_SCRIPT.search(t)
+
+
 def clear_language_from_texts(texts: list[str], fallback: str = "en") -> str:
     """Most recent *clear* user utterance wins; skip weak place-only lines."""
     fallback = (fallback or "en")[:2]
@@ -215,6 +278,9 @@ def clear_language_from_texts(texts: list[str], fallback: str = "en") -> str:
         t = (text or "").strip()
         if not t:
             continue
+        asked = requested_language(t)
+        if asked:
+            return asked
         if is_weak_place_reply(t) and not is_clear_english(t) and not INDIC_SCRIPT.search(t):
             continue
         if is_clear_english(t):
@@ -438,6 +504,7 @@ async def run_citizen_pipeline(
     prior_intent: str | None = None,
     prior_missing_field: str | None = None,
     clarification_attempts: int = 0,
+    prior_answer: dict[str, Any] | None = None,
 ) -> CitizenState:
     history = "\n".join(prior_user_texts or [])
     combined = f"{history}\n{user_text}".strip()
@@ -448,6 +515,24 @@ async def run_citizen_pipeline(
     turn_lang = resolve_reply_language(user_text, language_hint)
     reply_lang = clear_language_from_texts(all_user_texts, fallback=turn_lang)
     state["language"] = reply_lang
+
+    llm = get_llm()
+    from app.services.llm import lang_label as _lang_label
+
+    if prior_answer and prior_answer.get("content") and is_translation_request(user_text):
+        return await _translate_previous_answer(state, prior_answer, reply_lang, llm, prior_facts, prior_intent)
+
+    # Hindi/Marathi typed in Roman letters ("Isne meri FIR refuse kar diya") → reply in Roman letters
+    script_source = next(
+        (t for t in reversed(all_user_texts) if t.strip() and not is_weak_place_reply(t)),
+        user_text,
+    )
+    roman_reply = reply_lang in {"hi", "mr"} and is_roman_script(script_source)
+    lang_name = (
+        f"{_lang_label(reply_lang).split(' (')[0]} written in Roman/Latin letters (like the user, e.g. Hinglish)"
+        if roman_reply
+        else _lang_label(reply_lang)
+    )
 
     classified = classify_intent(combined)
     state["intent"] = classified if classified != "general_legal" else (prior_intent or classified)
@@ -467,15 +552,12 @@ async def run_citizen_pipeline(
     state["jurisdiction"] = identify_jurisdiction(merged_facts)
     state["missing_fields"] = missing_information(state["intent"], merged_facts)
 
-    llm = get_llm()
-    from app.services.llm import lang_label as _lang_label
-
     lang_instruction = (
-        f"CRITICAL LANGUAGE RULE: Reply ONLY in {_lang_label(reply_lang)} "
+        f"CRITICAL LANGUAGE RULE: Reply ONLY in {lang_name} "
         f"(language code: {reply_lang}). "
-        "Match the user's clear question language. "
+        "If the user asked for a specific language, use it. "
         "Ignore earlier turns written in other languages. "
-        "Do not switch language mid-reply."
+        "Do not switch language mid-reply. Keep legal abbreviations (FIR, BNSS, CrPC, Art., S.) as is."
     )
 
     if state["missing_fields"]:
@@ -559,12 +641,15 @@ async def run_citizen_pipeline(
                 "Criminal law changed on 1 July 2024: IPC → Bharatiya Nyaya Sanhita (BNS) 2023, "
                 "CrPC → Bharatiya Nagarik Suraksha Sanhita (BNSS) 2023, Evidence Act → Bharatiya Sakshya Adhiniyam (BSA) 2023. "
                 "Cite the NEW section first and the old one in brackets, e.g. 'S. 47, BNSS 2023 (old S. 50 CrPC)'. "
+                f"{SECTION_MAP}"
+                "Every bullet under 'The law' MUST end with a citation; drop any point you cannot cite. "
                 "Do NOT include an Understanding/recap of the user's message.\n\n"
                 "OUTPUT FORMAT — two parts separated by a line containing exactly ===DETAILS===\n"
                 "PART 1 (summary, max ~90 words, this is what the user sees and hears first):\n"
                 "**In short:** one plain sentence that directly answers the question.\n"
                 "**The law:** 3–5 bullets; each bullet is one short right/rule ending with its exact citation in brackets.\n"
                 "**Do this now:** 2–3 numbered, concrete actions (office, helpline, document).\n"
+                "Always keep these three bold labels (translated into the reply language). "
                 "No links, no disclaimer in part 1.\n"
                 "===DETAILS===\n"
                 "PART 2 (full explanation): ### Jurisdiction, ### Constitution & law (detailed bullets with citations, "
@@ -576,7 +661,7 @@ async def run_citizen_pipeline(
         {
             "role": "user",
             "content": (
-                f"Reply language required: {reply_lang} ({_lang_label(reply_lang)})\n"
+                f"Reply language required: {reply_lang} ({lang_name})\n"
                 f"Intent: {state['intent']}\n"
                 f"Facts: { {k: v for k, v in merged_facts.items() if k != 'raw'} }\n"
                 f"Jurisdiction: {state['jurisdiction']}\n"
@@ -585,7 +670,7 @@ async def run_citizen_pipeline(
                 f"Full conversation:\n{combined}\n\n"
                 "Search the live web for current official Indian legal resources for this situation, "
                 "then answer using the required structure. "
-                f"Write the entire answer in {_lang_label(reply_lang)} only."
+                f"Write the entire answer in {lang_name} only."
             ),
         },
     ]
@@ -633,6 +718,74 @@ async def run_citizen_pipeline(
     summary, details = split_summary_details(answer)
     state["answer"] = summary
     state["details"] = details
+    state["validated"] = True
+    return state
+
+
+SECTION_MAP = (
+    "Verified new↔old mapping (use exactly; never pair a new section with a different old one): "
+    "BNSS↔CrPC: S. 35↔S. 41 (arrest without warrant; 35(3)↔41A notice), S. 36↔S. 41B (arrest memo), "
+    "S. 38↔S. 41D (lawyer during interrogation), S. 43(5)↔S. 46(4) (women not arrested after sunset), "
+    "S. 47↔S. 50 (grounds of arrest), S. 48↔S. 50A (inform relative), S. 58↔S. 57 (24-hour production), "
+    "S. 173↔S. 154 (FIR; 173(1) allows e-FIR and Zero FIR), S. 173(4)↔S. 154(3) (complaint to SP when FIR refused), "
+    "S. 175(3)↔S. 156(3) (Magistrate orders investigation/FIR), S. 180↔S. 161, S. 183↔S. 164, S. 187↔S. 167 (remand), "
+    "S. 193↔S. 173 (charge-sheet), S. 223↔S. 200 (complaint case before Magistrate), "
+    "S. 478↔S. 436, S. 480↔S. 437, S. 482↔S. 438 (anticipatory bail), S. 483↔S. 439, S. 528↔S. 482 (High Court inherent powers). "
+    "BNS↔IPC: S. 199↔S. 166A (public servant refusing to record FIR), S. 103↔S. 302, S. 115↔S. 323, "
+    "S. 303↔S. 379 (theft), S. 308↔S. 384 (extortion), S. 316↔S. 406, S. 318↔S. 420 (cheating), "
+    "S. 351↔S. 506, S. 356↔S. 499/500, S. 85↔S. 498A. BSA↔Evidence Act: S. 63↔S. 65B. "
+    "Landmark: Lalita Kumari v. Govt. of U.P., (2014) 2 SCC 1 — FIR registration is mandatory for cognizable offences; "
+    "D.K. Basu v. State of W.B., (1997) 1 SCC 416 — arrest safeguards. "
+)
+
+
+async def _translate_previous_answer(
+    state: CitizenState,
+    prior_answer: dict[str, Any],
+    reply_lang: str,
+    llm,
+    prior_facts: dict[str, Any] | None,
+    prior_intent: str | None,
+) -> CitizenState:
+    """Restate the previous answer in the requested language, keeping its content and citations."""
+    from app.services.llm import lang_label
+
+    summary = (prior_answer.get("content") or "").strip()
+    details = (prior_answer.get("details") or "").strip()
+    source = f"{summary}\n\n===DETAILS===\n\n{details}" if details else summary
+    target = lang_label(reply_lang)
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                f"Translate the legal answer below into {target}. "
+                "Translate faithfully: do not add, drop or change any fact, step, article or section number. "
+                "Keep all markdown (bold labels, bullets, numbering, headings, links) and keep the line "
+                "===DETAILS=== exactly as is if present. Keep citations like 'S. 173(4), BNSS 2023 (old S. 154(3) CrPC)' "
+                "and 'Art. 21, Constitution of India' in standard English form. Output only the translation."
+            ),
+        },
+        {"role": "user", "content": source},
+    ]
+    try:
+        translated = (await llm.complete(messages, mode="translate", temperature=0)).strip()
+        if not translated:
+            raise ValueError("empty translation")
+    except Exception as exc:
+        logger.warning("translate_fallback", error=str(exc)[:200])
+        translated = source
+
+    facts = dict(prior_facts or {})
+    state["intent"] = prior_intent or "general_legal"
+    state["facts"] = facts
+    state["jurisdiction"] = identify_jurisdiction(facts)
+    state["missing_fields"] = []
+    state["clarification"] = None
+    state["sources"] = list(prior_answer.get("citations") or [])
+    state["uncertainty"] = None
+    new_summary, new_details = split_summary_details(translated)
+    state["answer"] = new_summary
+    state["details"] = new_details
     state["validated"] = True
     return state
 

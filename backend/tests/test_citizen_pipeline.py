@@ -5,11 +5,61 @@ from app.agents.citizen_graph import (
     clear_language_from_texts,
     detect_language,
     extract_facts,
+    is_roman_script,
+    is_translation_request,
     missing_information,
+    requested_language,
     resolve_reply_language,
     run_citizen_pipeline,
     split_summary_details,
 )
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("कैन यू प्लीज़ कन्वर्ट दिस इंटू इंग्लिश सो आई कुड अंडरस्टैंड इट प्रिटी मच बेटर।", "en"),
+        ("ऑल दिस टेक्स्ट इन इंग्लिश इन इंग्लिश लैंग्वेज।", "en"),
+        ("मुझे ये प्लीज़ इंग्लिश में दे दीजिए।", "en"),
+        ("Please reply in Hindi", "hi"),
+        ("convert this hindi answer into english", "en"),
+        ("मला हे मराठी मध्ये सांगा", "mr"),
+        ("I am a Marathi person living in Pune and my salary is not paid", None),
+        ("पुलिस ने मेरी FIR दर्ज करने से मना कर दिया", None),
+    ],
+)
+def test_requested_language(text, expected):
+    assert requested_language(text) == expected
+
+
+def test_language_request_sticks_and_translates():
+    texts = ["Isne meri FIR refuse kar diya", "महाराष्ट्र से हूँ।", "मुझे ये प्लीज़ इंग्लिश में दे दीजिए।"]
+    assert clear_language_from_texts(texts, fallback="hi") == "en"
+    assert is_translation_request(texts[-1])
+    assert not is_translation_request("My employer in Pune has not paid my salary for two months, what can I do?")
+    assert is_roman_script("Isne meri FIR refuse kar diya")
+    assert not is_roman_script("महाराष्ट्र से हूँ।")
+
+
+@pytest.mark.asyncio
+async def test_translation_request_reuses_previous_answer():
+    prior = {
+        "content": "**In short:** File with the SP [S. 173(4), BNSS 2023 (old S. 154(3) CrPC)].",
+        "details": "### Jurisdiction\nMaharashtra",
+        "citations": [{"title": "Maharashtra Police", "source_url": "https://mahapolice.gov.in/"}],
+    }
+    result = await run_citizen_pipeline(
+        "मुझे ये प्लीज़ इंग्लिश में दे दीजिए।",
+        language_hint="hi",
+        prior_user_texts=["Isne meri FIR refuse kar diya", "महाराष्ट्र से हूँ।"],
+        prior_facts={"state": "Maharashtra"},
+        prior_intent="police_interaction",
+        prior_answer=prior,
+    )
+    assert result["language"] == "en"
+    assert result["sources"] == prior["citations"]
+    assert "S. 173(4), BNSS 2023" in result["answer"]
+    assert result["details"]
 
 
 def test_split_summary_details():
