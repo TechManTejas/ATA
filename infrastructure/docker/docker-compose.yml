@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ata-postgres
+    environment:
+      POSTGRES_USER: ata
+      POSTGRES_PASSWORD: ata
+      POSTGRES_DB: ata
+    ports:
+      - "5432:5432"
+    volumes:
+      - ata_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ata -d ata"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: ata-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - ata_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    container_name: ata-api
+    env_file:
+      - ../../.env
+    # API keys / LITELLM_* come from ../../.env via env_file (do not blank them here)
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+asyncpg://ata:ata@postgres:5432/ata
+      DATABASE_URL_SYNC: postgresql+psycopg://ata:ata@postgres:5432/ata
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: dev-docker-jwt-secret-change-me
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      UPLOAD_DIR: /app/uploads
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../../backend:/app
+      - ata_uploads:/app/uploads
+    command: >
+      sh -c "alembic upgrade head &&
+             python -m app.scripts.seed &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  ata_pgdata:
+  ata_redis:
+  ata_uploads:

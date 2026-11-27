@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "A.T.A.",
+    "slug": "ata",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "ata",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ata.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "A.T.A. uses the microphone for voice legal conversations with your consent.",
+        "NSSpeechRecognitionUsageDescription": "A.T.A. transcribes your speech so you can confirm it before sending."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0B1020"
+      },
+      "package": "com.ata.app",
+      "permissions": ["RECORD_AUDIO"]
+    },
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

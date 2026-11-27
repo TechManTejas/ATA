@@ -1,0 +1,23 @@
+{
+  "name": "ata",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A.T.A. — Awaaz. Tathya. Adhikar. Multilingual legal intelligence platform",
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "dev:web": "pnpm --filter @ata/web dev",
+    "dev:mobile": "pnpm --filter @ata/mobile start",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2"
+  }
+}
