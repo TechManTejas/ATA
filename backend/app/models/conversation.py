@@ -27,6 +27,9 @@ class Conversation(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), index=True)
+    case_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("cases.id", ondelete="SET NULL"), index=True, nullable=True
+    )
     mode: Mapped[ConversationMode] = mapped_column(Enum(ConversationMode), nullable=False)
     title: Mapped[str] = mapped_column(String(300), default="New conversation")
     language: Mapped[str] = mapped_column(String(16), default="en")
@@ -39,6 +42,7 @@ class Conversation(Base):
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     user = relationship("User", back_populates="conversations")
+    case = relationship("Case", back_populates="conversations")
     messages = relationship(
         "Message", back_populates="conversation", cascade="all, delete-orphan", order_by="Message.created_at"
     )

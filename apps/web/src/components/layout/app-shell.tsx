@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { History, Loader2, LogOut, MessageSquare, Mic, Plus, Settings } from "lucide-react";
+import { Briefcase, History, Loader2, LogOut, MessageSquare, Mic, Plus, Scale, Settings } from "lucide-react";
 import type { Conversation } from "@ata/shared-types";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 
 const nav = [
   { href: "/talk", label: "Talk", icon: Mic },
+  { href: "/cases", label: "Cases", icon: Briefcase },
+  { href: "/research", label: "Research", icon: Scale },
   { href: "/history", label: "History", icon: History },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -189,7 +191,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav className="glass fixed inset-x-0 bottom-0 z-40 border-t border-border/70 md:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-3 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2">
+        <div className="mx-auto grid max-w-lg grid-cols-5 px-1 pb-[max(env(safe-area-inset-bottom),8px)] pt-2">
           {nav.map((item) => {
             const active = pathname.startsWith(item.href);
             const Icon = item.icon;

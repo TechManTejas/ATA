@@ -12,9 +12,14 @@ from datetime import date
 
 from sqlalchemy import select
 
+from app.core.security import hash_password
 from app.database.session import AsyncSessionLocal
 from app.legal.retrieval import stub_embed
 from app.models.legal import LegalChunk, LegalDocument
+from app.models.user import User, UserRole
+
+DEMO_EMAIL = "demo@example.com"
+DEMO_PASSWORD = "password123"
 
 SEEDS = [
     {
@@ -130,30 +135,58 @@ SEEDS = [
 ]
 
 
+async def seed_demo_user(db) -> None:
+    existing = await db.scalar(select(User.id).where(User.email == DEMO_EMAIL))
+    if existing:
+        print(f"Demo user {DEMO_EMAIL} already exists — skipping.")
+        return
+    db.add(
+        User(
+            email=DEMO_EMAIL,
+            hashed_password=hash_password(DEMO_PASSWORD),
+            full_name="Demo Citizen",
+            role=UserRole.citizen,
+            preferred_language="en",
+            onboarding_completed=True,
+            voice_consent=True,
+            training_consent=False,
+            is_active=True,
+        )
+    )
+    await db.commit()
+    print(f"Seeded demo user {DEMO_EMAIL} / {DEMO_PASSWORD}")
+
+
+async def seed_legal_corpus(db) -> None:
+    existing = await db.scalar(select(LegalDocument.id).limit(1))
+    if existing:
+        print("Legal corpus already seeded — skipping.")
+        return
+    for item in SEEDS:
+        payload = dict(item)
+        chunks = payload.pop("chunks")
+        doc = LegalDocument(**payload)
+        db.add(doc)
+        await db.flush()
+        for ch in chunks:
+            emb = stub_embed(ch["content"])
+            db.add(
+                LegalChunk(
+                    document_id=doc.id,
+                    content=ch["content"],
+                    provision_ref=ch["provision_ref"],
+                    embedding=emb,
+                    search_tsv=ch["content"],
+                )
+            )
+    await db.commit()
+    print(f"Seeded {len(SEEDS)} legal documents.")
+
+
 async def seed() -> None:
     async with AsyncSessionLocal() as db:
-        existing = await db.scalar(select(LegalDocument.id).limit(1))
-        if existing:
-            print("Legal corpus already seeded — skipping.")
-            return
-        for item in SEEDS:
-            chunks = item.pop("chunks")
-            doc = LegalDocument(**item)
-            db.add(doc)
-            await db.flush()
-            for ch in chunks:
-                emb = stub_embed(ch["content"])
-                db.add(
-                    LegalChunk(
-                        document_id=doc.id,
-                        content=ch["content"],
-                        provision_ref=ch["provision_ref"],
-                        embedding=emb,
-                        search_tsv=ch["content"],
-                    )
-                )
-        await db.commit()
-        print(f"Seeded {len(SEEDS)} legal documents.")
+        await seed_demo_user(db)
+        await seed_legal_corpus(db)
 
 
 if __name__ == "__main__":

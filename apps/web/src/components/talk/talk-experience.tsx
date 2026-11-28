@@ -156,9 +156,67 @@ function AssistantActions({
   onSpeak: (m: Message) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
   const isSpeaking = speakingId === message.id;
+
+  async function exportDoc(fmt: "docx" | "pdf") {
+    setBusy(true);
+    try {
+      const details = typeof message.structured?.details === "string" ? message.structured.details : "";
+      const res = await api.exportDocument({
+        title: "A.T.A. answer",
+        body_markdown: `${message.content}\n\n${details}`.trim(),
+        citations: message.citations || [],
+        format: fmt,
+      });
+      window.alert(
+        `Submitted for review.\nID: ${res.review_id}\nIntegrity: ${res.integrity_score ?? "n/a"}\nApprove in Workspace → Review queue to download.`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const confidence =
+    typeof message.structured?.confidence === "string"
+      ? message.structured.confidence
+      : typeof (message.structured?.citation_integrity as { confidence?: string } | undefined)?.confidence === "string"
+        ? (message.structured?.citation_integrity as { confidence?: string }).confidence
+        : null;
+  const integrityScore = (message.structured?.citation_integrity as { integrity_score?: number } | undefined)
+    ?.integrity_score;
+
+  async function verify() {
+    setBusy(true);
+    try {
+      const res = await api.verifyCitations(message.content, message.citations || []);
+      const score = res.integrity_score;
+      window.alert(
+        `Citation check — score ${score ?? "n/a"}\nUnsupported: ${res.unsupported_count ?? "?"}\n${res.recommendation || ""}`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="mt-2 flex items-center gap-1 text-muted">
+    <div className="mt-2 flex flex-wrap items-center gap-1 text-muted">
+      {confidence && (
+        <span
+          className={cn(
+            "rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+            confidence === "high"
+              ? "bg-success/15 text-success"
+              : confidence === "medium"
+                ? "bg-accent/15 text-accent"
+                : "bg-danger/15 text-danger",
+          )}
+          title={integrityScore != null ? `Integrity ${integrityScore}` : undefined}
+        >
+          {confidence} confidence
+          {integrityScore != null && integrityScore < 0.7 ? " · verify cites" : ""}
+        </span>
+      )}
       <button
         type="button"
         onClick={() => onSpeak(message)}
@@ -178,6 +236,22 @@ function AssistantActions({
       >
         {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
         {copied ? "Copied" : "Copy"}
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void exportDoc("docx")}
+        className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium transition hover:bg-surface-2 hover:text-foreground"
+      >
+        Review & export
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void verify()}
+        className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium transition hover:bg-surface-2 hover:text-foreground"
+      >
+        Verify cites
       </button>
     </div>
   );
@@ -217,13 +291,17 @@ function AnswerDetails({ details }: { details: string }) {
 
 export function TalkExperience({
   conversationId,
+  caseId,
   onConversationCreated,
 }: {
   conversationId?: string;
+  caseId?: string;
   onConversationCreated?: (id: string) => void;
 }) {
   const { user } = useAuth();
   const [id, setId] = useState(conversationId);
+  const [linkedCaseId, setLinkedCaseId] = useState<string | undefined>(caseId);
+  const [caseTitle, setCaseTitle] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [title, setTitle] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -232,9 +310,17 @@ export function TalkExperience({
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [activeLang, setActiveLang] = useState(user?.preferred_language || "en");
+  const [savedPrompts, setSavedPrompts] = useState<Array<{ id: string; title: string; body: string }>>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const { speak, stop, speaking } = useTts();
+
+  useEffect(() => {
+    void api
+      .listSavedPrompts()
+      .then((p) => setSavedPrompts(p.slice(0, 6)))
+      .catch(() => setSavedPrompts([]));
+  }, []);
 
   const voice = useVoiceSession({
     conversationId: id,
@@ -251,12 +337,25 @@ export function TalkExperience({
   }, [speaking]);
 
   useEffect(() => {
+    const cid = linkedCaseId || caseId;
+    if (!cid) {
+      setCaseTitle(null);
+      return;
+    }
+    void api
+      .getCase(cid)
+      .then((c) => setCaseTitle(c.title))
+      .catch(() => setCaseTitle(null));
+  }, [linkedCaseId, caseId]);
+
+  useEffect(() => {
     if (!conversationId) return;
     void api
       .getConversation(conversationId)
       .then((d) => {
         setMessages(d.messages);
         setTitle(d.title);
+        if (d.case_id) setLinkedCaseId(d.case_id);
         const last = [...d.messages].reverse().find((m) => m.language || m.content);
         if (last) {
           const lang = last.language || detectClientLanguage(last.content, activeLang);
@@ -290,10 +389,17 @@ export function TalkExperience({
 
   async function ensureConversation(firstText: string) {
     if (id) return id;
-    const conv = await api.createConversation("citizen", activeLang || user?.preferred_language || "en", firstText.slice(0, 60));
+    const conv = await api.createConversation(
+      "citizen",
+      activeLang || user?.preferred_language || "en",
+      firstText.slice(0, 60),
+      linkedCaseId || caseId,
+    );
     setId(conv.id);
+    if (conv.case_id) setLinkedCaseId(conv.case_id);
     onConversationCreated?.(conv.id);
-    window.history.replaceState(null, "", `/talk?c=${conv.id}`);
+    const caseQ = conv.case_id || linkedCaseId || caseId;
+    window.history.replaceState(null, "", `/talk?c=${conv.id}${caseQ ? `&case=${caseQ}` : ""}`);
     return conv.id;
   }
 
@@ -395,9 +501,13 @@ export function TalkExperience({
           <LogoMark className="h-8 w-8 md:hidden" />
           <div className="min-w-0">
             <p className="truncate font-display text-[15px] font-bold tracking-tight">{title || "New conversation"}</p>
-            <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+            <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-muted">
               <span className="h-1.5 w-1.5 rounded-full bg-success" />
-              Live legal research · 13 Indian languages
+              {caseTitle ? (
+                <span className="truncate text-accent">Case · {caseTitle}</span>
+              ) : (
+                <span>Live legal research · 13 Indian languages</span>
+              )}
             </p>
           </div>
         </div>
@@ -553,6 +663,20 @@ export function TalkExperience({
             <p className="mb-2 rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-center text-xs text-danger">
               {error || voice.error}
             </p>
+          )}
+          {savedPrompts.length > 0 && (
+            <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
+              {savedPrompts.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setInput(p.body)}
+                  className="shrink-0 rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-muted transition hover:border-accent/40 hover:text-accent"
+                >
+                  {p.title}
+                </button>
+              ))}
+            </div>
           )}
           <form
             onSubmit={onSubmit}

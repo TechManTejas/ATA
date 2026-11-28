@@ -505,6 +505,7 @@ async def run_citizen_pipeline(
     prior_missing_field: str | None = None,
     clarification_attempts: int = 0,
     prior_answer: dict[str, Any] | None = None,
+    case_context: dict[str, Any] | None = None,
 ) -> CitizenState:
     history = "\n".join(prior_user_texts or [])
     combined = f"{history}\n{user_text}".strip()
@@ -547,10 +548,19 @@ async def run_citizen_pipeline(
         hist_facts = extract_facts(combined)
         if hist_facts.get("state"):
             merged_facts["state"] = hist_facts["state"]
+    if case_context and case_context.get("jurisdiction") and "state" not in merged_facts:
+        # Case jurisdiction often looks like "Maharashtra" / "Delhi"
+        merged_facts["state"] = case_context["jurisdiction"]
     merged_facts["raw"] = combined
     state["facts"] = merged_facts
-    state["jurisdiction"] = identify_jurisdiction(merged_facts)
-    state["missing_fields"] = missing_information(state["intent"], merged_facts)
+    state["jurisdiction"] = identify_jurisdiction(merged_facts) or (
+        case_context.get("jurisdiction") if case_context else None
+    )
+    # When discussing an existing case with uploads, skip state clarification
+    if case_context and case_context.get("document_count", 0) > 0:
+        state["missing_fields"] = []
+    else:
+        state["missing_fields"] = missing_information(state["intent"], merged_facts)
 
     lang_instruction = (
         f"CRITICAL LANGUAGE RULE: Reply ONLY in {lang_name} "
@@ -628,6 +638,25 @@ async def run_citizen_pipeline(
             limit=5,
         )
 
+    def _case_block() -> str:
+        if not case_context:
+            return ""
+        from app.services.case_context import format_case_prompt_block
+
+        return format_case_prompt_block(case_context) + "\n\n"
+
+    def _india_aid_block(jurisdiction: str | None) -> str:
+        from app.services.india_portals import legal_aid_bundle, portals_for
+
+        aid = legal_aid_bundle(jurisdiction)
+        portals = portals_for(jurisdiction)[:8]
+        portal_lines = "; ".join(f"{p['name']} ({p['url']})" for p in portals)
+        return (
+            f"Official portals to prefer: {portal_lines}\n"
+            f"Legal aid pathway: {aid['title']} — steps: {'; '.join(aid['steps'][:2])} "
+            f"Cite: {', '.join(aid['citations'])}.\n"
+        )
+
     answer_messages = [
         {
             "role": "system",
@@ -661,15 +690,19 @@ async def run_citizen_pipeline(
         {
             "role": "user",
             "content": (
-                f"Reply language required: {reply_lang} ({lang_name})\n"
+                _case_block()
+                + f"Reply language required: {reply_lang} ({lang_name})\n"
                 f"Intent: {state['intent']}\n"
                 f"Facts: { {k: v for k, v in merged_facts.items() if k != 'raw'} }\n"
                 f"Jurisdiction: {state['jurisdiction']}\n"
                 f"Local corpus hits (may be incomplete): {corpus_sources}\n"
+                f"{_india_aid_block(state.get('jurisdiction'))}"
                 f"User's latest message: {user_text}\n"
                 f"Full conversation:\n{combined}\n\n"
                 "Search the live web for current official Indian legal resources for this situation, "
                 "then answer using the required structure. "
+                "Every legal claim in The law bullets must end with a real citation. "
+                "When free legal aid is relevant, mention DLSA/NALSA with a portal link. "
                 f"Write the entire answer in {lang_name} only."
             ),
         },

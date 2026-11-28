@@ -16,6 +16,8 @@ class HealthResponse(BaseModel):
     llm_provider_configured: bool
     database: str = "unknown"
     redis: str = "unknown"
+    data_region: str = "IN"
+    encryption_at_rest: bool = False
 
 
 SUPPORTED_LANGUAGES = [

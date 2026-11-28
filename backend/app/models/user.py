@@ -37,5 +37,6 @@ class User(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     conversations = relationship("Conversation", back_populates="user", cascade="all, delete-orphan")
+    cases = relationship("Case", back_populates="user", cascade="all, delete-orphan")
     learning_progress = relationship("LearningProgress", back_populates="user", cascade="all, delete-orphan")
     research_notes = relationship("ResearchNote", back_populates="user", cascade="all, delete-orphan")

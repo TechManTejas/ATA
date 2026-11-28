@@ -47,8 +47,155 @@ export interface Conversation {
   title: string;
   language: string;
   jurisdiction?: string | null;
+  case_id?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type CaseStatus = "open" | "archived";
+
+export interface CaseProvision {
+  ref: string;
+  why?: string;
+  confidence?: string;
+}
+
+export interface CaseDocumentAnalysis {
+  summary?: string;
+  document_type?: string;
+  key_facts?: string[];
+  provisions?: CaseProvision[];
+  articles?: CaseProvision[];
+  next_steps?: string[];
+  risks?: string[];
+  disclaimer?: string;
+  is_ai_analysis?: boolean;
+  [key: string]: unknown;
+}
+
+export interface CaseDocument {
+  id: string;
+  filename: string;
+  content_type: string;
+  doc_kind: string;
+  folder_id?: string | null;
+  version?: number;
+  parent_document_id?: string | null;
+  analysis: CaseDocumentAnalysis;
+  extracted_preview?: string | null;
+  created_at: string;
+}
+
+export interface Case {
+  id: string;
+  title: string;
+  status: CaseStatus;
+  jurisdiction?: string | null;
+  summary?: string | null;
+  strategy?: string | null;
+  data_region?: string;
+  document_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CaseFolder {
+  id: string;
+  name: string;
+  parent_id?: string | null;
+  created_at: string;
+}
+
+export interface CaseParty {
+  id: string;
+  name: string;
+  role: string;
+  notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CaseIssue {
+  id: string;
+  title: string;
+  status: string;
+  priority: string;
+  authorities?: Array<{ ref?: string; why?: string; confidence?: string }>;
+  outline?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CaseExhibit {
+  id: string;
+  exhibit_no: string;
+  label: string;
+  document_id?: string | null;
+  event_date?: string | null;
+  notes?: string | null;
+  binder_order: number;
+  created_at: string;
+}
+
+export interface CaseTimelineEvent {
+  id: string;
+  title: string;
+  event_date?: string | null;
+  description?: string | null;
+  source_document_id?: string | null;
+  exhibit_id?: string | null;
+  created_at: string;
+}
+
+export interface CaseShare {
+  id: string;
+  grantee_user_id: string;
+  email?: string | null;
+  role: string;
+  folder_id?: string | null;
+  created_at: string;
+}
+
+export interface OutboundReview {
+  id: string;
+  kind: string;
+  status: string;
+  case_id?: string | null;
+  integrity_score?: number | null;
+  reviewer_note?: string | null;
+  title?: string | null;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface CaseDetail extends Case {
+  documents: CaseDocument[];
+  folders?: CaseFolder[];
+  parties?: CaseParty[];
+  issues?: CaseIssue[];
+  exhibits?: CaseExhibit[];
+  timeline?: CaseTimelineEvent[];
+  rollup: {
+    provisions: CaseProvision[];
+    articles: CaseProvision[];
+    next_steps: string[];
+    document_count: number;
+  };
+}
+
+export interface PlaybookSummary {
+  id: string;
+  title: string;
+  category: string;
+  jurisdictions: string[];
+  summary: string;
+}
+
+export interface DraftTemplate {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
 }
 
 export interface Citation {

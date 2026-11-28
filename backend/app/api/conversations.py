@@ -52,11 +52,31 @@ async def create_conversation(
         "student": "Learning session",
         "professional": "Research session",
     }.get(body.mode.value, "New conversation")
+    case_id = body.case_id
+    jurisdiction = None
+    meta: dict = {}
+    if case_id:
+        from app.models.case import Case
+
+        case = (
+            await db.execute(
+                select(Case).where(Case.id == case_id, Case.user_id == user.id, Case.deleted_at.is_(None))
+            )
+        ).scalar_one_or_none()
+        if not case:
+            raise HTTPException(status_code=404, detail="Case not found")
+        jurisdiction = case.jurisdiction
+        meta = {"case_id": str(case.id), "case_title": case.title}
+        if not body.title:
+            title = f"Case: {case.title}"[:300]
     conv = Conversation(
         user_id=user.id,
         mode=body.mode,
         title=title,
         language=body.language or user.preferred_language,
+        case_id=case_id,
+        jurisdiction=jurisdiction,
+        meta=meta,
     )
     db.add(conv)
     await db.flush()
@@ -99,6 +119,43 @@ async def send_message(
 
     assistant = await run_assistant_turn(db, conv, user_msg, user)
     db.add(assistant)
+    from app.services.audit import write_audit
+    from app.services.citation_integrity import extract_claim_anchors, link_claims_to_sources
+
+    anchors = extract_claim_anchors(assistant.content or "")
+    sources = [c for c in (assistant.citations or []) if isinstance(c, dict)]
+    integrity = await link_claims_to_sources(assistant.content or "", sources)
+    score = float(integrity.get("integrity_score") or 0)
+    confidence = "high" if score >= 0.85 else "medium" if score >= 0.55 else "low"
+    structured = dict(assistant.structured or {})
+    structured["claim_anchors"] = anchors
+    structured["integrity"] = integrity
+    structured["confidence"] = confidence
+    structured["citation_integrity"] = {
+        "anchors": anchors,
+        "source_count": len(sources),
+        "integrity_score": score,
+        "unsupported_count": integrity.get("unsupported_count"),
+        "confidence": confidence,
+    }
+    assistant.structured = structured
+    await write_audit(
+        db,
+        user_id=user.id,
+        action="chat.message",
+        resource_type="conversation",
+        resource_id=str(conv.id),
+        meta={
+            "case_id": str(conv.case_id) if conv.case_id else None,
+            "anchors": anchors[:12],
+            "integrity_score": score,
+            "confidence": confidence,
+            "sources": [
+                {"title": c.get("title"), "source_url": c.get("source_url")}
+                for c in sources[:8]
+            ],
+        },
+    )
     await db.flush()
     if not conv.title or conv.title.strip() in DEFAULT_TITLES:
         first = " ".join(body.content.split())
