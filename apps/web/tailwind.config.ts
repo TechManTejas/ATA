@@ -31,7 +31,7 @@ const config: Config = {
         success: token("success"),
       },
       fontFamily: {
-        display: ["var(--font-display)", "var(--font-body)", "sans-serif"],
+        display: ["var(--font-display)", "Segoe UI", "sans-serif"],
         sans: ["var(--font-body)", "Segoe UI", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },

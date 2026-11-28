@@ -137,7 +137,7 @@ export default function SettingsPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-2xl px-5 py-8 md:px-8 md:py-12">
+      <div className="w-full px-5 py-8 md:px-8 md:py-12">
         <h1 className="font-display text-3xl font-semibold tracking-tight md:text-4xl">Settings</h1>
         <p className="mt-1.5 text-sm text-muted">Signed in as {user?.email}</p>
 

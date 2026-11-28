@@ -534,7 +534,7 @@ export function TalkExperience({
                   : "opacity-100 blur-0",
               )}
             >
-              <div className="mx-auto w-full max-w-3xl space-y-5 px-4 pb-44 pt-5 md:px-6">
+              <div className="w-full space-y-5 px-4 pb-44 pt-5 md:px-8 lg:px-10">
                 {messages.map((m) =>
                   m.role === "user" ? (
                     <motion.div
@@ -543,7 +543,7 @@ export function TalkExperience({
                       animate={{ opacity: 1, y: 0 }}
                       className="flex justify-end"
                     >
-                      <div className="max-w-[78%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-4 py-3 text-[15px] leading-relaxed text-primary-foreground shadow-soft">
+                      <div className="max-w-[min(42%,28rem)] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-4 py-3 text-[15px] leading-relaxed text-primary-foreground shadow-soft md:max-w-[min(40%,32rem)]">
                         {m.content}
                       </div>
                     </motion.div>
@@ -555,7 +555,7 @@ export function TalkExperience({
                       className="flex justify-start gap-3"
                     >
                       <LogoMark className="mt-1 h-8 w-8 shrink-0 rounded-lg" />
-                      <div className="min-w-0 max-w-[85%]">
+                      <div className="min-w-0 max-w-[min(52%,36rem)] md:max-w-[min(48%,40rem)]">
                         {m.structured?.kind === "clarification" ? (
                           <div className="rounded-2xl rounded-tl-md border border-accent/25 bg-accent/[0.06] px-4 py-3">
                             <p className="text-[15px] leading-relaxed">{m.content}</p>
@@ -617,12 +617,6 @@ export function TalkExperience({
                   onClick={onOrbClick}
                   size={112}
                 />
-                <motion.p
-                  animate={{ opacity: voiceFocused ? 1 : 0.55 }}
-                  className="mt-1 max-w-[200px] text-center text-xs font-medium text-muted"
-                >
-                  {statusLabel}
-                </motion.p>
                 <AnimatePresence>
                   {recording && voice.transcript && (
                     <motion.p

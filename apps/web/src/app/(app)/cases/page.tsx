@@ -70,7 +70,7 @@ export default function CasesPage() {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 md:px-8">
+      <div className="w-full flex-1 px-5 py-6 md:px-8">
         {creating && (
           <form onSubmit={onCreate} className="mb-6 rounded-xl border border-border bg-surface p-5 shadow-soft">
             <Field label="Case title">

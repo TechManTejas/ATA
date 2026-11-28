@@ -34,7 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         style={
           {
             "--font-display": '"Space Grotesk", "Segoe UI", sans-serif',
-            "--font-body": "var(--font-geist-sans), 'Segoe UI', sans-serif",
+            "--font-body": '"Space Grotesk", "Segoe UI", sans-serif',
             "--font-mono": "var(--font-geist-mono), ui-monospace, monospace",
           } as React.CSSProperties
         }

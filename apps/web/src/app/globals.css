@@ -58,7 +58,7 @@ body {
 body {
   color: rgb(var(--foreground));
   background-color: rgb(var(--background));
-  font-family: var(--font-body), "Segoe UI", sans-serif;
+  font-family: var(--font-body), "Space Grotesk", "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   transition:
     background-color 0.25s ease,
