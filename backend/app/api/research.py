@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
 from app.models.research import ResearchNote, UploadedDocument
+from app.services.crypto_at_rest import decrypt_text, encrypt_bytes, encrypt_text
 from app.services.document_analysis import analyze_upload
 from app.services.multi_format import is_supported_multi, normalize_upload_type
 
@@ -84,7 +85,7 @@ async def upload_document(
     doc_id = uuid.uuid4()
     safe_name = f"{doc_id}_{os.path.basename(file.filename or 'document')}"
     path = upload_root / safe_name
-    path.write_bytes(data)
+    path.write_bytes(encrypt_bytes(data))
 
     extracted, analysis = await analyze_upload(
         data, content_type=content_type, filename=file.filename or safe_name
@@ -95,7 +96,7 @@ async def upload_document(
         filename=file.filename or safe_name,
         content_type=content_type,
         storage_path=str(path),
-        extracted_text=extracted or None,
+        extracted_text=encrypt_text(extracted) if extracted else None,
         analysis=analysis,
     )
     db.add(doc)
@@ -123,8 +124,12 @@ async def list_uploads(user: CurrentUser, db: DbSession) -> list[dict]:
     out = []
     for d in docs:
         preview = None
-        if d.extracted_text:
-            preview = d.extracted_text[:500] + ("…" if len(d.extracted_text) > 500 else "")
+        try:
+            plain = decrypt_text(d.extracted_text) if d.extracted_text else None
+        except ValueError:
+            plain = None
+        if plain:
+            preview = plain[:500] + ("…" if len(plain) > 500 else "")
         out.append(
             {
                 "id": d.id,

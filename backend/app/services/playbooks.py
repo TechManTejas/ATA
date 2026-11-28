@@ -138,3 +138,52 @@ def get_playbook(playbook_id: str) -> dict[str, Any] | None:
         if p["id"] == playbook_id:
             return p
     return None
+
+
+async def run_playbook_on_case(db, *, case_id, playbook_id: str) -> dict[str, Any]:
+    """Materialize playbook steps as CaseIssue rows + strategy note."""
+    from app.models.case import Case
+    from app.models.matter import CaseIssue
+
+    pb = get_playbook(playbook_id)
+    if not pb:
+        raise ValueError(f"Unknown playbook: {playbook_id}")
+    case = await db.get(Case, case_id)
+    if not case:
+        raise ValueError("Case not found")
+    created = []
+    for step in pb.get("steps") or []:
+        cites = step.get("citations") or []
+        authorities = [{"ref": c, "why": step.get("title") or "", "confidence": "medium"} for c in cites]
+        outline = (
+            f"## {step.get('title')}\n\n{step.get('detail') or ''}\n\n"
+            f"Checklist items: {', '.join(pb.get('checklist') or [])}"
+        )
+        issue = CaseIssue(
+            case_id=case_id,
+            title=f"[{pb['id']}] {step.get('title')}",
+            status="open",
+            priority="medium",
+            authorities=authorities,
+            outline=outline,
+        )
+        db.add(issue)
+        created.append(step.get("id") or step.get("title"))
+    strategy_bits = [
+        f"Playbook: {pb['title']}",
+        pb.get("summary") or "",
+        "Steps: " + " → ".join(s.get("title") or "" for s in (pb.get("steps") or [])),
+        "Drafts: " + ", ".join(pb.get("draft_templates") or []),
+    ]
+    note = "\n".join(x for x in strategy_bits if x)
+    case.strategy = ((case.strategy or "") + "\n\n" + note).strip()
+    await db.flush()
+    return {
+        "playbook_id": playbook_id,
+        "title": pb["title"],
+        "issues_created": len(created),
+        "step_ids": created,
+        "draft_templates": pb.get("draft_templates") or [],
+        "checklist": pb.get("checklist") or [],
+        "strategy_appended": True,
+    }

@@ -49,6 +49,9 @@ export function MatterWorkspace({
   const exhibits = (caseData.exhibits || []) as CaseExhibit[];
   const timeline = (caseData.timeline || []) as CaseTimelineEvent[];
   const docs = caseData.documents || [];
+  const role = caseData.my_role || "owner";
+  const canEdit = role === "owner" || role === "editor";
+  const canShare = role === "owner";
 
   useEffect(() => {
     setStrategy(caseData.strategy || "");
@@ -98,12 +101,20 @@ export function MatterWorkspace({
         <div className="mt-4 space-y-3">
           <p className="text-xs text-muted">
             Data region: <span className="font-semibold text-foreground">{caseData.data_region || "IN"}</span>
+            {" · "}
+            Role: <span className="font-semibold text-foreground">{role}</span>
+            {caseData.folder_scope ? ` · folder scope ${caseData.folder_scope}` : ""}
           </p>
           <label className="block text-xs font-semibold text-muted">Strategy</label>
-          <Textarea value={strategy} onChange={(e) => setStrategy(e.target.value)} rows={4} />
+          <Textarea
+            value={strategy}
+            onChange={(e) => setStrategy(e.target.value)}
+            rows={4}
+            disabled={!canEdit}
+          />
           <Button
             size="sm"
-            disabled={busy}
+            disabled={busy || !canEdit}
             onClick={() =>
               void run(async () => {
                 await api.updateCaseStrategy(caseData.id, { strategy });
@@ -152,7 +163,7 @@ export function MatterWorkspace({
             </Select>
             <Button
               size="sm"
-              disabled={busy || !partyName.trim()}
+              disabled={busy || !canEdit || !partyName.trim()}
               onClick={() =>
                 void run(async () => {
                   await api.createParty(caseData.id, { name: partyName.trim(), role: partyRole });
@@ -349,7 +360,10 @@ export function MatterWorkspace({
 
       {tab === "shares" && (
         <div className="mt-4 space-y-3">
-          <p className="text-xs text-muted">Vault ACL — share this matter with another A.T.A. user by email.</p>
+          <p className="text-xs text-muted">
+            Vault ACL — share with another registered user. Optional folder scope limits docs to that folder subtree.
+            {!canShare && " (owner only)"}
+          </p>
           <ul className="space-y-2">
             {shares.map((s) => (
               <li key={s.id} className="flex items-center justify-between rounded-xl border border-border px-3 py-2 text-sm">
@@ -385,7 +399,7 @@ export function MatterWorkspace({
             </Select>
             <Button
               size="sm"
-              disabled={busy || !shareEmail.trim()}
+              disabled={busy || !canShare || !shareEmail.trim()}
               onClick={() =>
                 void run(async () => {
                   await api.createShare(caseData.id, { email: shareEmail.trim(), role: shareRole });

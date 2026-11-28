@@ -2,7 +2,7 @@
 
 **Awaaz · Tathya · Adhikar** — voice-first Indian legal intelligence.
 
-This document lists **what exists today** and **what to add** to reach Harvey-class research / analysis capability, while keeping A.T.A.’s citizen + vernacular edge.
+Honest status: **Done** = production-usable; **Partial** = API/UI exists but depth ≠ Harvey; **Todo** = missing.
 
 ---
 
@@ -14,27 +14,24 @@ This document lists **what exists today** and **what to add** to reach Harvey-cl
 - [x] Clarifying questions before answering
 - [x] Short summarized answers + “Show full explanation”
 - [x] Live web-grounded answers (Gemini search) with source chips
-- [x] Precise citations (Constitution, BNSS/BNS/BSA with old CrPC/IPC mapping)
+- [x] BNSS/BNS/BSA ↔ old CrPC/IPC mapping (prompt + section hints; not full statute DB)
 
 ### Cases & documents
 - [x] Cases workspace (create / list / open / delete)
-- [x] Upload PDF + images (JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC)
-- [x] AI document analysis (summary, facts, provisions, articles, next steps)
-- [x] Case rollup of sections & articles across uploads
-- [x] “Talk about this case” — voice/chat with case context
+- [x] Upload PDF + images + Office/email formats
+- [x] AI document analysis + case rollup
+- [x] Matter workspace (parties, issues, timeline, exhibits, shares, ask)
+- [x] “Talk about this case” with case context
 
 ### Product shell
-- [x] Web app (Talk, Cases, History, Settings)
-- [x] Light / dark theme (maroon / rose palette)
-- [x] Auth (register, login, demo user, delete account)
-- [x] Docker one-command stack (Postgres, Redis, API, Web)
-- [x] Mobile app baseline (Talk / History / Settings; Cases not yet)
+- [x] Web app (Talk, Cases, History, Settings) — Research folded into Case command center
+- [x] Auth + Docker stack
+- [ ] Mobile Cases (Talk/History/Settings only)
 
-### Backend
-- [x] FastAPI + citizen LangGraph pipeline
-- [x] Legal corpus search (seeded statutes / portals)
-- [x] Research notes + upload APIs
-- [x] Stub LLM fallback when keys / quota fail
+### Case command center
+- [x] Unified matter UI (vault + KPIs/charts + research/precedents/draft/playbooks — no Research Lab tabs)
+- [x] One “Research this matter” command (deep research + precedents + matter ask in parallel)
+- [x] `/research` redirects to Cases
 
 ---
 
@@ -42,11 +39,11 @@ This document lists **what exists today** and **what to add** to reach Harvey-cl
 
 | # | Feature | Status |
 |---|---------|--------|
-| 1 | Deep legal research with verified primary sources + pin cites | Done (`/research` + `/api/intelligence/research`) |
-| 2 | Multi-jurisdiction research (all Indian states + central) | Done (jurisdiction param; UK/US later) |
-| 3 | Precedent finder (similar cases, holdings, distinguishing factors) | Done |
-| 4 | Citation treatment checks (followed / overruled / distinguished) | Done (grounded heuristic, not formal citator) |
-| 5 | Matter-type playbooks / workflows (FIR, wages, bail, eviction, etc.) | Done |
+| 1 | Deep legal research with verified primary sources + pin cites | Partial (LLM + web + thin seed corpus; stub embeddings) |
+| 2 | Multi-jurisdiction research (all Indian states + central) | Partial (jurisdiction string; no state statute libraries) |
+| 3 | Precedent finder | Partial (LLM/web analogous authorities; no judgment DB) |
+| 4 | Citation treatment checks | Partial (heuristic, not Shepard’s/KeyCite) |
+| 5 | Matter-type playbooks / workflows | Partial (4 playbooks + **runner** that creates issues; not full agent) |
 
 ---
 
@@ -54,25 +51,25 @@ This document lists **what exists today** and **what to add** to reach Harvey-cl
 
 | # | Feature | Status |
 |---|---------|--------|
-| 6 | Bulk document vault (folders, matters, versions, permissions) | Done (folders + versions + CaseShare ACL) |
-| 7 | Contract review & redlines (risks, missing clauses, fallback language) | Done |
-| 8 | Clause extraction & comparison across many docs | Done |
-| 9 | Due diligence Q&A over a full deal / case file | Done |
-| 10 | Drafting: notices, complaints, petitions, memos, emails | Done |
-| 11 | Table / chronology extraction from large PDFs | Done |
-| 12 | Multi-format: DOCX, PPTX, Excel, email + scaled OCR | Done (PDF/images/DOCX/PPTX/XLSX/CSV/EML/TXT) |
+| 6 | Bulk document vault (folders, matters, versions, permissions) | Partial (folders + versions + **folder-scoped CaseShare ACL**; no bulk zip UX) |
+| 7 | Contract review & redlines | Partial (JSON risks + **OOXML redline DOCX** download; not full track-changes UI) |
+| 8 | Clause extraction & comparison | Partial (pairwise LLM over truncated text) |
+| 9 | Due diligence Q&A | Partial (**vault RAG chunks** + LLM; not deal checklist engine) |
+| 10 | Drafting: notices, complaints, petitions, memos, emails | Partial (8 templates → markdown; not court-form packs) |
+| 11 | Table / chronology extraction | Partial (LLM chronology; not structural PDF tables) |
+| 12 | Multi-format + OCR | Partial (many formats; vision OCR when keyed) |
 
 ---
 
-## 4. Matters / cases (extend what we started)
+## 4. Matters / cases
 
 | # | Feature | Status |
 |---|---------|--------|
 | 13 | Full matter workspace (parties, timeline, issues, strategy) | Done |
 | 14 | Evidence timeline & exhibit binder | Done |
-| 15 | Issue → authority mapping (automatic brief outline) | Done (`/issues/{id}/brief`) |
-| 16 | Ask across the whole matter (not one doc at a time) | Done (`POST /cases/{id}/ask`) |
-| 17 | Collaboration (comments, shares, lawyer / associate / client roles) | Todo (ACL shares Done; comments/roles Todo) |
+| 15 | Issue → authority mapping / brief outline | Done |
+| 16 | Ask across the whole matter | Partial (RAG retrieval + ask; not page-perfect cites) |
+| 17 | Collaboration (comments, shares, roles) | Partial (shares + roles; comments Todo) |
 
 ---
 
@@ -80,11 +77,11 @@ This document lists **what exists today** and **what to add** to reach Harvey-cl
 
 | # | Feature | Status |
 |---|---------|--------|
-| 18 | Project-based chats (each matter = persistent AI workspace) | Done (case-linked chats + matter workspace) |
-| 19 | Saved prompts / firm playbooks | Done (`/api/workspace/prompts` + Talk chips) |
-| 20 | Citation integrity (every claim linked to a source) | Done (anchors + verify endpoint + UI) |
-| 21 | Export to Word / PDF with footnotes | Done |
-| 22 | Audit log (who asked what, which sources) | Done (`/api/workspace/audit`) |
+| 18 | Project-based chats | Done |
+| 19 | Saved prompts / firm playbooks | Partial (per-user prompts; firm-wide share incomplete) |
+| 20 | Citation integrity | Partial (deterministic+LLM-capped; not India Code verified) |
+| 21 | Export to Word / PDF with footnotes | Partial (DOCX footnote markers + authorities section; Indic PDF limited) |
+| 22 | Audit log | Done (per-user) |
 
 ---
 
@@ -93,8 +90,8 @@ This document lists **what exists today** and **what to add** to reach Harvey-cl
 | # | Feature | Status |
 |---|---------|--------|
 | 23 | Voice inside a matter | Done |
-| 24 | Meeting / client-call transcription → issues + follow-ups | Done |
-| 25 | Voice drafting (“dictate a legal notice…”) | Done |
+| 24 | Meeting → issues + follow-ups | Done |
+| 25 | Voice drafting | Done (queues HITL review) |
 
 ---
 
@@ -102,33 +99,33 @@ This document lists **what exists today** and **what to add** to reach Harvey-cl
 
 | # | Feature | Status |
 |---|---------|--------|
-| 26 | Indian data residency + encryption at rest | Done (region IN + app-layer crypto) |
-| 27 | Privilege / no-training-on-client-data controls | Done (Settings + LLM no-train) |
+| 26 | Indian data residency + encryption at rest | Partial (region flag + app Fernet; prod requires key; not dedicated IN VPC) |
+| 27 | Privilege / no-training controls | Done (Settings + LLM metadata) |
 | 28 | SSO, firm admin, usage billing | Todo |
-| 29 | Human-in-loop review before send to court / client | Done (OutboundReview queue) |
-| 30 | Hallucination guards + confidence on citations | Done (per-message integrity + guard) |
+| 29 | Human-in-loop review before send | Partial (second-reviewer required for low integrity; self-acknowledge only if send_ready) |
+| 30 | Hallucination guards + citation confidence | Partial (fail-closed parse; source-grounded score floor) |
 
 ---
 
-## 8. India-specific (beat Harvey here)
+## 8. India-specific
 
 | # | Feature | Status |
 |---|---------|--------|
-| 31 | BNS / BNSS / BSA + old IPC / CrPC mapping | Done (prompt + section map) |
-| 32 | State labour / police / consumer portal integrations | Done (`/api/workspace/portals`) |
+| 31 | BNS / BNSS / BSA + old IPC / CrPC mapping | Partial (prompt map; not full statute ingest) |
+| 32 | State labour / police / consumer portal integrations | Partial (URL catalogs, not live APIs) |
 | 33 | Vernacular drafting + voice in 13+ languages | Done (Talk + draft language) |
-| 34 | Legal aid / DLSA pathways for citizens | Done (`/api/workspace/legal-aid` + answer prompts) |
+| 34 | Legal aid / DLSA pathways | Partial (bundles + prompts) |
 
 ---
 
-## 9. Suggested build order
+## 9. Next build order (autonomy path)
 
-1. **Vault + bulk docs** — folders, versions, DOCX, matter-wide index  
-2. **Draft / redline** — notices, petitions, contract risk flags  
-3. **Matter-wide Q&A** — ask across all evidence in a case  
-4. **Citation-safe research** — pin cites, treatment, export Word/PDF  
-5. **Enterprise security** — residency, SSO, privilege, audit  
-6. **Voice drafting + call notes** — keep the differentiator sharp  
+1. **Primary law corpus + real embeddings** — replace stub retrieval  
+2. **Matter agent** — playbook → draft → exhibits → HITL → export pack without babysitting  
+3. **Court-ready export packs** — cause title, verification, annexures ZIP  
+4. **True India Code pin verification**  
+5. **SSO / firm roles / comments**  
+6. **Mobile Cases**
 
 ---
 
@@ -138,7 +135,7 @@ This document lists **what exists today** and **what to add** to reach Harvey-cl
 |---|--------|--------|
 | Primary user | Law firms / BigLaw | Citizens + students + professionals |
 | Interface | Text / documents first | **Voice first** + documents |
-| Geography | US / global firm work | **India-first** (BNS/BNSS/BSA, state law) |
+| Geography | US / global firm work | **India-first** |
 | Languages | Mostly English | **13+ Indian languages** |
 | Access | Enterprise | Citizen-accessible + research tool |
 

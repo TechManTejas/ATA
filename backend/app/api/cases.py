@@ -13,7 +13,7 @@ from app.core.config import get_settings
 from app.models.case import Case, CaseFolder, CaseStatus
 from app.models.conversation import Conversation, ConversationMode
 from app.models.research import UploadedDocument
-from app.services.case_access import accessible_case_ids, require_case_access
+from app.services.case_access import accessible_case_ids, get_access_grant, grant_from_case, require_case_access
 from app.services.crypto_at_rest import decrypt_text, encrypt_bytes, encrypt_text
 from app.services.document_analysis import analyze_upload
 from app.services.multi_format import is_supported_multi, normalize_upload_type
@@ -87,6 +87,8 @@ class CaseDetail(CaseOut):
     issues: list = Field(default_factory=list)
     exhibits: list = Field(default_factory=list)
     timeline: list = Field(default_factory=list)
+    my_role: str = "owner"
+    folder_scope: str | None = None
 
 
 class TalkFromCaseOut(BaseModel):
@@ -198,8 +200,11 @@ async def get_case(case_id: UUID, user: CurrentUser, db: DbSession) -> dict:
     case = await require_case_access(db, user.id, case_id, min_role="viewer", with_docs=True)
     docs = list(case.documents or [])
     folders = list(case.folders or [])
+    grant = grant_from_case(case) or await get_access_grant(db, user.id, case_id)
     return {
         **_case_list_item(case, len(docs)),
+        "my_role": grant.role if grant else "viewer",
+        "folder_scope": str(grant.folder_id) if grant and grant.folder_id else None,
         "documents": [_doc_out(d) for d in docs],
         "folders": [
             {"id": f.id, "name": f.name, "parent_id": f.parent_id, "created_at": f.created_at} for f in folders

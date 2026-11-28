@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Briefcase, ChevronRight, Loader2, MapPin, Plus } from "lucide-react";
+import { Briefcase, ChevronRight, Loader2, Plus } from "lucide-react";
 import type { Case } from "@ata/shared-types";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -54,23 +54,25 @@ export default function CasesPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-8">
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-background">
+      <header className="shrink-0 border-b border-border bg-surface px-5 py-5 md:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="label-mono text-muted">Research & analysis</p>
-            <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight md:text-4xl">Cases</h1>
-            <p className="mt-2 max-w-xl text-sm text-muted">
-              Create a case, upload reports and evidence (PDF or images), get sections and articles, then talk about it by voice.
+            <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Vault</p>
+            <h1 className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em] md:text-3xl">Cases</h1>
+            <p className="mt-1 max-w-xl text-sm text-muted">
+              Matters with research, drafting, vault analysis, and sources — one workspace each.
             </p>
           </div>
-          <Button onClick={() => setCreating((v) => !v)} className="shrink-0">
+          <Button onClick={() => setCreating((v) => !v)} className="shrink-0 rounded-full">
             <Plus className="h-4 w-4" /> New case
           </Button>
         </div>
+      </header>
 
+      <div className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 md:px-8">
         {creating && (
-          <form onSubmit={onCreate} className="mt-6 rounded-2xl border border-border bg-surface p-5 shadow-soft">
+          <form onSubmit={onCreate} className="mb-6 rounded-xl border border-border bg-surface p-5 shadow-soft">
             <Field label="Case title">
               <Input
                 value={title}
@@ -100,47 +102,57 @@ export default function CasesPage() {
           </form>
         )}
 
-        {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+        {error && <p className="mb-4 text-sm text-danger">{error}</p>}
 
-        <div className="mt-8 space-y-2">
-          {items === null && (
-            <div className="flex items-center gap-2 text-sm text-muted">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading cases…
-            </div>
-          )}
-          {items && items.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-border px-6 py-14 text-center">
-              <Briefcase className="mx-auto h-8 w-8 text-muted" />
-              <p className="mt-3 font-display text-lg font-semibold">No cases yet</p>
-              <p className="mt-1 text-sm text-muted">Start with a matter you need to research or fight.</p>
-            </div>
-          )}
-          {items?.map((c) => (
-            <Link
-              key={c.id}
-              href={`/cases/${c.id}`}
-              className="group flex items-center gap-4 rounded-2xl border border-border/80 bg-surface px-4 py-4 shadow-soft transition hover:border-accent/40"
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                <Briefcase className="h-5 w-5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{c.title}</p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                  {c.jurisdiction && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3 w-3" /> {c.jurisdiction}
+        <div className="overflow-hidden rounded-xl border border-border bg-surface">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border bg-surface-2/50 text-[11px] uppercase tracking-[0.08em] text-muted">
+              <tr>
+                <th className="px-4 py-3 font-medium">Matter</th>
+                <th className="hidden px-4 py-3 font-medium sm:table-cell">Jurisdiction</th>
+                <th className="px-4 py-3 font-medium">Docs</th>
+                <th className="hidden px-4 py-3 font-medium md:table-cell">Status</th>
+                <th className="px-4 py-3 font-medium" />
+              </tr>
+            </thead>
+            <tbody>
+              {items === null && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-muted">
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Loading cases…
                     </span>
-                  )}
-                  <span>
-                    {c.document_count} document{c.document_count === 1 ? "" : "s"}
-                  </span>
-                  <span className="uppercase tracking-wide">{c.status}</span>
-                </p>
-              </div>
-              <ChevronRight className="h-4 w-4 text-muted transition group-hover:text-accent" />
-            </Link>
-          ))}
+                  </td>
+                </tr>
+              )}
+              {items && items.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-14 text-center">
+                    <Briefcase className="mx-auto h-7 w-7 text-muted" />
+                    <p className="mt-3 font-semibold">No cases yet</p>
+                    <p className="mt-1 text-sm text-muted">Create a matter to open the command center.</p>
+                  </td>
+                </tr>
+              )}
+              {items?.map((c) => (
+                <tr key={c.id} className="border-b border-border/70 last:border-0 hover:bg-surface-2/40">
+                  <td className="px-4 py-3">
+                    <Link href={`/cases/${c.id}`} className="font-medium hover:text-accent">
+                      {c.title}
+                    </Link>
+                  </td>
+                  <td className="hidden px-4 py-3 text-muted sm:table-cell">{c.jurisdiction || "—"}</td>
+                  <td className="px-4 py-3 tabular-nums text-muted">{c.document_count}</td>
+                  <td className="hidden px-4 py-3 uppercase tracking-wide text-muted md:table-cell">{c.status}</td>
+                  <td className="px-4 py-3 text-right">
+                    <Link href={`/cases/${c.id}`} className="inline-flex text-muted hover:text-accent">
+                      <ChevronRight className="h-4 w-4" />
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

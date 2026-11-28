@@ -175,6 +175,8 @@ export interface CaseDetail extends Case {
   issues?: CaseIssue[];
   exhibits?: CaseExhibit[];
   timeline?: CaseTimelineEvent[];
+  my_role?: string;
+  folder_scope?: string | null;
   rollup: {
     provisions: CaseProvision[];
     articles: CaseProvision[];

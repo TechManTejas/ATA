@@ -229,6 +229,13 @@ export class AtaApiClient {
     });
   }
 
+  runPlaybook(playbookId: string, caseId: string) {
+    return this.request<Record<string, unknown>>(`/api/intelligence/playbooks/${playbookId}/run`, {
+      method: "POST",
+      body: JSON.stringify({ case_id: caseId }),
+    });
+  }
+
   deleteCaseDocument(caseId: string, documentId: string) {
     return this.request<void>(`/api/cases/${caseId}/documents/${documentId}`, { method: "DELETE" });
   }

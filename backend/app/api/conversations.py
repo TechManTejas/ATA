@@ -56,15 +56,9 @@ async def create_conversation(
     jurisdiction = None
     meta: dict = {}
     if case_id:
-        from app.models.case import Case
+        from app.services.case_access import require_case_access
 
-        case = (
-            await db.execute(
-                select(Case).where(Case.id == case_id, Case.user_id == user.id, Case.deleted_at.is_(None))
-            )
-        ).scalar_one_or_none()
-        if not case:
-            raise HTTPException(status_code=404, detail="Case not found")
+        case = await require_case_access(db, user.id, case_id, min_role="viewer")
         jurisdiction = case.jurisdiction
         meta = {"case_id": str(case.id), "case_title": case.title}
         if not body.title:
@@ -116,12 +110,15 @@ async def send_message(
     )
     db.add(user_msg)
     await db.flush()
+    # Release DB transaction before long LLM work
+    await db.commit()
 
     assistant = await run_assistant_turn(db, conv, user_msg, user)
     db.add(assistant)
     from app.services.audit import write_audit
     from app.services.citation_integrity import extract_claim_anchors, link_claims_to_sources
 
+    await db.commit()
     anchors = extract_claim_anchors(assistant.content or "")
     sources = [c for c in (assistant.citations or []) if isinstance(c, dict)]
     integrity = await link_claims_to_sources(assistant.content or "", sources)

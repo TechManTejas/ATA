@@ -7,16 +7,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.models.case import Case
-from app.models.matter import CaseExhibit, CaseIssue, CaseParty, CaseTimelineEvent
-from app.services.case_access import case_role
-from app.services.crypto_at_rest import decrypt_text
+from app.services.case_access import filter_documents_async, get_access_grant
+from app.services.crypto_at_rest import plain_document_text
 
 
 async def load_case_context(db, user_id: UUID, case_id: UUID | None) -> dict[str, Any] | None:
     if not case_id:
         return None
-    role = await case_role(db, user_id, case_id)
-    if not role:
+    grant = await get_access_grant(db, user_id, case_id)
+    if not grant:
         return None
     case = (
         await db.execute(
@@ -34,13 +33,15 @@ async def load_case_context(db, user_id: UUID, case_id: UUID | None) -> dict[str
     if not case:
         return None
 
+    docs = await filter_documents_async(db, case_id, list(case.documents or []), grant)
+
     doc_blocks: list[str] = []
     provisions: list[str] = []
     articles: list[str] = []
-    for d in case.documents or []:
+    for d in docs:
         analysis = d.analysis or {}
         summary = analysis.get("summary") or ""
-        plain = decrypt_text(d.extracted_text) or analysis.get("extracted_text") or ""
+        plain = plain_document_text(d)
         excerpt = plain[:2500]
         for p in analysis.get("provisions") or []:
             ref = p.get("ref") if isinstance(p, dict) else str(p)
@@ -59,9 +60,7 @@ async def load_case_context(db, user_id: UUID, case_id: UUID | None) -> dict[str
     parties = [f"{p.name} ({p.role})" for p in (case.parties or [])]
     issues = [f"{i.title} [{i.status}]" for i in (case.issues or [])]
     exhibits = [f"{x.exhibit_no}: {x.label}" for x in (case.exhibits or [])]
-    timeline = [
-        f"{e.event_date or '?'}: {e.title}" for e in (case.timeline_events or [])
-    ]
+    timeline = [f"{e.event_date or '?'}: {e.title}" for e in (case.timeline_events or [])]
 
     return {
         "case_id": str(case.id),
@@ -70,6 +69,8 @@ async def load_case_context(db, user_id: UUID, case_id: UUID | None) -> dict[str
         "summary": case.summary,
         "strategy": case.strategy,
         "data_region": case.data_region or "IN",
+        "my_role": grant.role,
+        "folder_scope": str(grant.folder_id) if grant.folder_id else None,
         "parties": parties,
         "issues": issues,
         "exhibits": exhibits,
@@ -77,7 +78,7 @@ async def load_case_context(db, user_id: UUID, case_id: UUID | None) -> dict[str
         "provisions": list(dict.fromkeys(provisions))[:25],
         "articles": list(dict.fromkeys(articles))[:15],
         "documents_brief": "\n\n".join(doc_blocks)[:12000],
-        "document_count": len(case.documents or []),
+        "document_count": len(docs),
     }
 
 
@@ -88,8 +89,10 @@ def format_case_prompt_block(ctx: dict[str, Any]) -> str:
     issues = "; ".join(ctx.get("issues") or []) or "n/a"
     exhibits = "; ".join(ctx.get("exhibits") or []) or "n/a"
     timeline = "; ".join(ctx.get("timeline") or []) or "n/a"
+    scope = ctx.get("folder_scope") or "whole matter"
     return (
         f"ACTIVE CASE: {ctx.get('title')} (id={ctx.get('case_id')})\n"
+        f"Access role: {ctx.get('my_role') or 'viewer'} · folder scope: {scope}\n"
         f"Data region: {ctx.get('data_region') or 'IN'}\n"
         f"Jurisdiction: {ctx.get('jurisdiction') or 'unspecified'}\n"
         f"Case summary: {ctx.get('summary') or 'n/a'}\n"

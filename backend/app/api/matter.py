@@ -14,7 +14,6 @@ from app.models.matter import CaseExhibit, CaseIssue, CaseParty, CaseShare, Case
 from app.models.research import UploadedDocument
 from app.models.user import User
 from app.services.case_access import require_case_access
-from app.services.crypto_at_rest import decrypt_text
 from app.services.matter_intel import ask_matter, build_issue_brief
 
 router = APIRouter(prefix="/cases", tags=["matter"])
@@ -159,8 +158,25 @@ async def _rollup_docs(db, case_id: UUID) -> tuple[list[UploadedDocument], dict]
     }
 
 
-async def _matter_block(db, case) -> str:
+async def _matter_block(db, case, grant=None, question: str | None = None) -> str:
+    from app.services.case_access import filter_documents_async
+    from app.services.crypto_at_rest import plain_document_text
+    from app.services.vault_rag import format_rag_block, retrieve_matter_chunks
+
+    if question:
+        chunks = await retrieve_matter_chunks(
+            db, case_id=case.id, question=question, grant=grant, top_k=10
+        )
+        if chunks:
+            header = (
+                f"CASE: {case.title}\nJurisdiction: {case.jurisdiction or 'India'}\n"
+                f"Summary: {case.summary or 'n/a'}\nStrategy: {case.strategy or 'n/a'}\n\n"
+                f"RETRIEVED EVIDENCE CHUNKS:\n{format_rag_block(chunks)}"
+            )
+            return header
+
     docs, _ = await _rollup_docs(db, case.id)
+    docs = await filter_documents_async(db, case.id, docs, grant)
     parties = (
         await db.execute(select(CaseParty).where(CaseParty.case_id == case.id))
     ).scalars().all()
@@ -201,7 +217,7 @@ async def _matter_block(db, case) -> str:
         lines.append(f"- {e.event_date or '?'}: {e.title} — {e.description or ''}")
     lines.append("DOCUMENTS:")
     for d in docs:
-        text = decrypt_text(d.extracted_text) or ""
+        text = plain_document_text(d)
         analysis = d.analysis or {}
         lines.append(f"### File: {d.filename} ({d.doc_kind})")
         lines.append(f"Summary: {analysis.get('summary') or ''}")
@@ -516,8 +532,18 @@ async def list_shares(case_id: UUID, user: CurrentUser, db: DbSession) -> list[d
 
 @router.post("/{case_id}/shares", status_code=status.HTTP_201_CREATED)
 async def create_share(case_id: UUID, body: ShareIn, user: CurrentUser, db: DbSession) -> dict:
+    from app.models.case import CaseFolder
+
     await require_case_access(db, user.id, case_id, min_role="owner")
     role = body.role if body.role in ("viewer", "editor") else "viewer"
+    if body.folder_id:
+        folder = (
+            await db.execute(
+                select(CaseFolder).where(CaseFolder.id == body.folder_id, CaseFolder.case_id == case_id)
+            )
+        ).scalar_one_or_none()
+        if not folder:
+            raise HTTPException(status_code=404, detail="Folder not found on this case")
     grantee = (
         await db.execute(select(User).where(User.email == body.email.strip().lower(), User.deleted_at.is_(None)))
     ).scalar_one_or_none()
@@ -581,8 +607,11 @@ async def delete_share(case_id: UUID, share_id: UUID, user: CurrentUser, db: DbS
 
 @router.post("/{case_id}/ask")
 async def ask_case(case_id: UUID, body: AskIn, user: CurrentUser, db: DbSession) -> dict:
+    from app.services.case_access import get_access_grant
+
     case = await require_case_access(db, user.id, case_id, min_role="viewer")
-    block = await _matter_block(db, case)
+    grant = await get_access_grant(db, user.id, case_id)
+    block = await _matter_block(db, case, grant=grant, question=body.question.strip())
     _, rollup = await _rollup_docs(db, case_id)
     sources = []
     for p in rollup.get("provisions") or []:
@@ -591,6 +620,7 @@ async def ask_case(case_id: UUID, body: AskIn, user: CurrentUser, db: DbSession)
     for a in rollup.get("articles") or []:
         if isinstance(a, dict) and a.get("ref"):
             sources.append({"title": a["ref"], "provision_ref": a["ref"], "snippet": a.get("why") or ""})
+    await db.commit()
     return await ask_matter(
         question=body.question.strip(),
         matter_block=block,

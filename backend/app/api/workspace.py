@@ -167,16 +167,11 @@ async def delete_prompt(prompt_id: UUID, user: CurrentUser, db: DbSession) -> Re
 @router.post("/meetings")
 async def create_meeting(body: MeetingIn, user: CurrentUser, db: DbSession) -> dict:
     if body.case_id:
-        case = (
-            await db.execute(
-                select(Case).where(Case.id == body.case_id, Case.user_id == user.id, Case.deleted_at.is_(None))
-            )
-        ).scalar_one_or_none()
-        if not case:
-            raise HTTPException(status_code=404, detail="Case not found")
+        case = await require_case_access(db, user.id, body.case_id, min_role="editor")
         case_title = case.title
     else:
         case_title = None
+    await db.commit()
     analysis = await analyse_transcript(body.transcript, language=body.language, case_title=case_title)
     note = MeetingNote(
         user_id=user.id,
@@ -241,19 +236,34 @@ def _build_export_bytes(*, title: str, body_markdown: str, citations: list, fmt:
     )
 
 
-@router.post("/export")
-async def export_document(body: ExportIn, user: CurrentUser, db: DbSession) -> dict:
-    """Submit export for human-in-loop review (does not download immediately)."""
-    integrity = await link_claims_to_sources(body.body_markdown, body.citations or [])
+async def _queue_review(
+    *,
+    db,
+    user,
+    kind: str,
+    title: str,
+    body_markdown: str,
+    citations: list,
+    fmt: str,
+    case_id: UUID | None,
+) -> tuple[OutboundReview, dict]:
+    if case_id:
+        await require_case_access(db, user.id, case_id, min_role="editor")
+    await db.commit()
+    integrity = await link_claims_to_sources(body_markdown, citations or [])
     review = OutboundReview(
         user_id=user.id,
-        case_id=body.case_id,
-        kind="export",
+        case_id=case_id,
+        kind=kind[:40],
         payload={
-            "title": body.title,
-            "body_markdown": body.body_markdown,
-            "citations": body.citations or [],
-            "format": (body.format or "docx").lower(),
+            "title": title,
+            "body_markdown": body_markdown,
+            "citations": citations or [],
+            "format": (fmt or "docx").lower(),
+            "submitted_by": str(user.id),
+            "submitted_by_email": user.email,
+            "unsupported_count": integrity.get("unsupported_count"),
+            "send_ready": integrity.get("send_ready"),
         },
         status="pending",
         integrity_score=float(integrity.get("integrity_score") or 0),
@@ -264,54 +274,67 @@ async def export_document(body: ExportIn, user: CurrentUser, db: DbSession) -> d
         user_id=user.id,
         action="review.submit",
         resource_type="outbound_review",
-        meta={"kind": "export", "integrity_score": review.integrity_score},
+        meta={"kind": kind, "integrity_score": review.integrity_score},
     )
     await db.flush()
+    return review, integrity
+
+
+@router.post("/export")
+async def export_document(body: ExportIn, user: CurrentUser, db: DbSession) -> dict:
+    """Submit export for human-in-loop review (does not download immediately)."""
+    review, integrity = await _queue_review(
+        db=db,
+        user=user,
+        kind="export",
+        title=body.title,
+        body_markdown=body.body_markdown,
+        citations=body.citations or [],
+        fmt=body.format or "docx",
+        case_id=body.case_id,
+    )
     return {
         "review_id": review.id,
         "status": review.status,
         "integrity_score": review.integrity_score,
         "unsupported_count": integrity.get("unsupported_count"),
-        "message": "Submitted for human review. Approve to download.",
+        "send_ready": integrity.get("send_ready"),
+        "message": "Submitted for review. A different user with editor access must approve before download (self-acknowledge only if integrity ≥ 0.7 and send_ready).",
     }
 
 
 @router.post("/reviews")
 async def submit_review(body: ReviewSubmitIn, user: CurrentUser, db: DbSession) -> dict:
-    integrity = await link_claims_to_sources(body.body_markdown, body.citations or [])
-    review = OutboundReview(
-        user_id=user.id,
+    review, integrity = await _queue_review(
+        db=db,
+        user=user,
+        kind=body.kind,
+        title=body.title,
+        body_markdown=body.body_markdown,
+        citations=body.citations or [],
+        fmt=body.format or "docx",
         case_id=body.case_id,
-        kind=body.kind[:40],
-        payload={
-            "title": body.title,
-            "body_markdown": body.body_markdown,
-            "citations": body.citations or [],
-            "format": (body.format or "docx").lower(),
-        },
-        status="pending",
-        integrity_score=float(integrity.get("integrity_score") or 0),
     )
-    db.add(review)
-    await write_audit(
-        db,
-        user_id=user.id,
-        action="review.submit",
-        resource_type="outbound_review",
-        meta={"kind": body.kind, "integrity_score": review.integrity_score},
-    )
-    await db.flush()
     return {
         "id": review.id,
         "status": review.status,
         "integrity_score": review.integrity_score,
         "unsupported_count": integrity.get("unsupported_count"),
+        "send_ready": integrity.get("send_ready"),
     }
 
 
 @router.get("/reviews")
 async def list_reviews(user: CurrentUser, db: DbSession, status_filter: str | None = None) -> list[dict]:
-    q = select(OutboundReview).where(OutboundReview.user_id == user.id)
+    from sqlalchemy import or_
+
+    from app.services.case_access import accessible_case_ids
+
+    my_cases = await accessible_case_ids(db, user.id)
+    conds = [OutboundReview.user_id == user.id]
+    if my_cases:
+        conds.append(OutboundReview.case_id.in_(my_cases))
+    q = select(OutboundReview).where(or_(*conds))
     if status_filter:
         q = q.where(OutboundReview.status == status_filter)
     rows = (await db.execute(q.order_by(OutboundReview.created_at.desc()).limit(50))).scalars().all()
@@ -324,6 +347,10 @@ async def list_reviews(user: CurrentUser, db: DbSession, status_filter: str | No
             "integrity_score": r.integrity_score,
             "reviewer_note": r.reviewer_note,
             "title": (r.payload or {}).get("title"),
+            "submitted_by": (r.payload or {}).get("submitted_by"),
+            "submitted_by_email": (r.payload or {}).get("submitted_by_email"),
+            "is_mine": r.user_id == user.id,
+            "send_ready": (r.payload or {}).get("send_ready"),
             "created_at": r.created_at,
             "updated_at": r.updated_at,
         }
@@ -336,32 +363,62 @@ async def approve_review(
     review_id: UUID, body: ReviewDecisionIn, user: CurrentUser, db: DbSession
 ) -> dict:
     row = (
-        await db.execute(
-            select(OutboundReview).where(OutboundReview.id == review_id, OutboundReview.user_id == user.id)
-        )
+        await db.execute(select(OutboundReview).where(OutboundReview.id == review_id))
     ).scalar_one_or_none()
     if not row:
         raise HTTPException(status_code=404, detail="Review not found")
+    if row.status != "pending":
+        raise HTTPException(status_code=400, detail=f"Review is already {row.status}")
+
     score = float(row.integrity_score or 0)
-    if score < 0.7 and not body.override_integrity:
-        raise HTTPException(
-            status_code=400,
-            detail="Integrity score below 0.7. Set override_integrity with a reviewer note to approve.",
-        )
-    if score < 0.7 and body.override_integrity and not (body.note or "").strip():
-        raise HTTPException(status_code=400, detail="Reviewer note required when overriding integrity.")
+    unsupported = int((row.payload or {}).get("unsupported_count") or 0)
+    send_ready = bool((row.payload or {}).get("send_ready")) or (score >= 0.7 and unsupported == 0)
+    is_submitter = row.user_id == user.id
+
+    if row.case_id:
+        await require_case_access(db, user.id, row.case_id, min_role="editor")
+    elif not is_submitter:
+        raise HTTPException(status_code=403, detail="Only case editors can review another user's export")
+
+    if is_submitter:
+        if body.override_integrity:
+            raise HTTPException(
+                status_code=400,
+                detail="Submitter cannot override integrity. Share the matter with another editor to approve low-score exports.",
+            )
+        if not send_ready or score < 0.7 or unsupported > 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Self-acknowledge only allowed when integrity ≥ 0.7 and unsupported_count is 0. Otherwise a different reviewer must approve.",
+            )
+        mode = "self_acknowledge"
+    else:
+        if score < 0.7 and not body.override_integrity:
+            raise HTTPException(
+                status_code=400,
+                detail="Integrity score below 0.7. Second reviewer may set override_integrity with a note.",
+            )
+        if score < 0.7 and body.override_integrity and not (body.note or "").strip():
+            raise HTTPException(status_code=400, detail="Reviewer note required when overriding integrity.")
+        mode = "second_reviewer"
+
     row.status = "approved"
     row.reviewer_note = body.note
+    payload = dict(row.payload or {})
+    payload["reviewed_by"] = str(user.id)
+    payload["reviewed_by_email"] = user.email
+    payload["review_mode"] = mode
+    row.payload = payload
     await write_audit(
         db,
         user_id=user.id,
         action="review.approve",
         resource_type="outbound_review",
         resource_id=str(row.id),
-        meta={"override": body.override_integrity, "integrity_score": score},
+        meta={"mode": mode, "override": body.override_integrity, "integrity_score": score},
     )
     await db.flush()
-    return {"id": row.id, "status": row.status, "integrity_score": score}
+    return {"id": row.id, "status": row.status, "integrity_score": score, "mode": mode}
 
 
 @router.post("/reviews/{review_id}/reject")
@@ -369,12 +426,14 @@ async def reject_review(
     review_id: UUID, body: ReviewDecisionIn, user: CurrentUser, db: DbSession
 ) -> dict:
     row = (
-        await db.execute(
-            select(OutboundReview).where(OutboundReview.id == review_id, OutboundReview.user_id == user.id)
-        )
+        await db.execute(select(OutboundReview).where(OutboundReview.id == review_id))
     ).scalar_one_or_none()
     if not row:
         raise HTTPException(status_code=404, detail="Review not found")
+    if row.case_id:
+        await require_case_access(db, user.id, row.case_id, min_role="editor")
+    elif row.user_id != user.id:
+        raise HTTPException(status_code=403, detail="Not allowed")
     row.status = "rejected"
     row.reviewer_note = body.note
     await write_audit(
@@ -545,11 +604,13 @@ async def legal_aid(user: CurrentUser, jurisdiction: str | None = None) -> dict:
 @router.get("/cases/{case_id}/conversations")
 async def case_conversations(case_id: UUID, user: CurrentUser, db: DbSession) -> list[dict]:
     await require_case_access(db, user.id, case_id, min_role="viewer")
+    # Only the caller's own chats — do not leak other users' titles/IDs
     rows = (
         await db.execute(
             select(Conversation)
             .where(
                 Conversation.case_id == case_id,
+                Conversation.user_id == user.id,
                 Conversation.deleted_at.is_(None),
             )
             .order_by(Conversation.updated_at.desc())

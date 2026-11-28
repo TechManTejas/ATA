@@ -322,11 +322,9 @@ export function WorkspaceTools({
                             void (async () => {
                               setBusy(true);
                               try {
-                                const score = Number(r.integrity_score ?? 0);
-                                await api.approveReview(r.id, {
-                                  override_integrity: score < 0.7,
-                                  note: score < 0.7 ? "Manual override after review" : undefined,
-                                });
+                                // No auto-override — submitter can only self-acknowledge clean packs;
+                                // low scores require a different editor (API enforced).
+                                await api.approveReview(r.id, {});
                                 setReviews(await api.listReviews());
                               } catch (err) {
                                 setError(err instanceof Error ? err.message : "Approve failed");
@@ -336,7 +334,7 @@ export function WorkspaceTools({
                             })()
                           }
                         >
-                          Approve
+                          Approve / acknowledge
                         </Button>
                         <Button
                           size="sm"

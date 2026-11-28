@@ -21,7 +21,6 @@ def _fernet():
         from cryptography.fernet import Fernet
     except ImportError:
         return None
-    # Accept a Fernet key, or derive one from any passphrase.
     try:
         return Fernet(raw.encode("utf-8") if isinstance(raw, str) else raw)
     except Exception:
@@ -33,7 +32,19 @@ def encryption_enabled() -> bool:
     return _fernet() is not None
 
 
+def require_encryption_or_warn() -> None:
+    """In non-development, encryption key must be set."""
+    settings = get_settings()
+    if settings.environment in ("development", "test", "dev"):
+        return
+    if not encryption_enabled():
+        raise RuntimeError(
+            "DATA_ENCRYPTION_KEY / ATA_DATA_ENCRYPTION_KEY required when ENVIRONMENT is not development"
+        )
+
+
 def encrypt_bytes(data: bytes) -> bytes:
+    require_encryption_or_warn()
     f = _fernet()
     if not f or not data:
         return data
@@ -41,18 +52,25 @@ def encrypt_bytes(data: bytes) -> bytes:
 
 
 def decrypt_bytes(data: bytes) -> bytes:
-    f = _fernet()
-    if not f or not data:
+    if not data:
         return data
     if not data.startswith(_PREFIX.encode()):
         return data
+    f = _fernet()
+    if not f:
+        raise ValueError(
+            "Encrypted data present but DATA_ENCRYPTION_KEY is not configured; cannot decrypt"
+        )
     return f.decrypt(data[len(_PREFIX) :])
 
 
 def encrypt_text(text: str | None) -> str | None:
     if text is None:
         return None
-    if not text or not encryption_enabled():
+    if not text:
+        return text
+    require_encryption_or_warn()
+    if not encryption_enabled():
         return text
     if text.startswith(_PREFIX):
         return text
@@ -62,6 +80,24 @@ def encrypt_text(text: str | None) -> str | None:
 def decrypt_text(text: str | None) -> str | None:
     if text is None:
         return None
-    if not text.startswith(_PREFIX) or not encryption_enabled():
+    if not text.startswith(_PREFIX):
         return text
+    if not encryption_enabled():
+        raise ValueError(
+            "Encrypted text present but DATA_ENCRYPTION_KEY is not configured; cannot decrypt"
+        )
     return decrypt_bytes(text.encode("ascii")).decode("utf-8")
+
+
+def plain_document_text(doc) -> str:
+    """Decrypt extracted_text (and analysis fallback) for a document row."""
+    try:
+        plain = decrypt_text(getattr(doc, "extracted_text", None)) or ""
+    except ValueError:
+        plain = ""
+    if plain:
+        return plain
+    analysis = getattr(doc, "analysis", None) or {}
+    if isinstance(analysis, dict):
+        return str(analysis.get("extracted_text") or analysis.get("summary") or "")
+    return ""
