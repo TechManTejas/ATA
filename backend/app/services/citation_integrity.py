@@ -71,6 +71,17 @@ def _looks_like_known_authority(anchor: str) -> bool:
     return any(re.search(p, a) for p in KNOWN_AUTHORITY_HINTS)
 
 
+def _map_hit_for_anchor(anchor: str) -> dict[str, Any] | None:
+    """Prefer verified IPC/CrPC ↔ BNS/BNSS/BSA map entries as higher trust."""
+    try:
+        from app.services.statute_map import resolve_ref_sync
+
+        hits = resolve_ref_sync(anchor)
+        return hits[0] if hits else None
+    except Exception:
+        return None
+
+
 def _deterministic_score(
     anchors: list[str],
     sources: list[dict[str, Any]],
@@ -81,8 +92,9 @@ def _deterministic_score(
     unsupported = 0
     for a in anchors:
         linked = _anchor_in_sources(a, sources)
-        known = _looks_like_known_authority(a)
-        if linked:
+        mapped = _map_hit_for_anchor(a)
+        known = _looks_like_known_authority(a) or bool(mapped)
+        if linked or mapped:
             status = "supported"
         elif known:
             status = "needs_verify"
@@ -93,11 +105,14 @@ def _deterministic_score(
         if llm_claims:
             for c in llm_claims:
                 if isinstance(c, dict) and (c.get("anchor") or "").lower() == a.lower():
-                    if c.get("status") == "unsupported":
+                    if c.get("status") == "unsupported" and not mapped:
                         status = "unsupported"
                         unsupported = max(unsupported, sum(1 for x in claims if x.get("status") == "unsupported") + 1)
                     llm_note = str(c.get("note") or "")
                     break
+        map_note = ""
+        if mapped:
+            map_note = f"Map-backed: {mapped.get('old_ref')} → {mapped.get('new_ref')}"
         claims.append(
             {
                 "claim": a,
@@ -108,11 +123,12 @@ def _deterministic_score(
                         for s in sources
                         if _anchor_in_sources(a, [s])
                     ),
-                    None,
+                    mapped.get("new_ref") if mapped else None,
                 ),
-                "source_url": None,
+                "source_url": (mapped.get("source_url") if mapped else None),
                 "status": status,
-                "note": llm_note or (
+                "map_backed": bool(mapped),
+                "note": llm_note or map_note or (
                     "Matched provided sources"
                     if linked
                     else "Known authority pattern — confirm on India Code / SCI"

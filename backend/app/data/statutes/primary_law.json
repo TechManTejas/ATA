@@ -1,0 +1,163 @@
+[
+  {
+    "title": "Bharatiya Nagarik Suraksha Sanhita, 2023",
+    "source_url": "https://www.indiacode.nic.in/",
+    "source_authority": "India Code / Ministry of Law and Justice",
+    "jurisdiction": "India",
+    "document_type": "statute",
+    "version_info": "BNSS 2023 — verify official text on India Code",
+    "provisions": ["FIR", "arrest", "bail", "investigation"],
+    "chunks": [
+      {
+        "provision_ref": "BNSS S. 173",
+        "content": "BNSS Section 173 (corresponding to CrPC S. 154) governs information in cognizable cases. Information relating to commission of a cognizable offence may be given orally or in writing to an officer in charge of a police station, including electronically where enabled. Zero FIR and e-FIR facilities are contemplated. Refusal to register an FIR for a cognizable offence engages remedies including complaint to a superior officer under S. 173(4) and approach to the Magistrate under S. 175(3)."
+      },
+      {
+        "provision_ref": "BNSS S. 173(4)",
+        "content": "BNSS S. 173(4) (old CrPC S. 154(3)): if the officer in charge refuses to record information, the informant may send the substance of such information in writing and by post to the Superintendent of Police concerned, who if satisfied that such information discloses a cognizable offence shall investigate or direct investigation."
+      },
+      {
+        "provision_ref": "BNSS S. 175(3)",
+        "content": "BNSS S. 175(3) (old CrPC S. 156(3)): any Magistrate empowered may order investigation by police into a cognizable offence. Courts have treated this as a remedy when police refuse to register or investigate an FIR for a cognizable offence (see also Lalita Kumari principles)."
+      },
+      {
+        "provision_ref": "BNSS S. 35",
+        "content": "BNSS S. 35 (old CrPC S. 41) addresses arrest without warrant. S. 35(3) corresponds to notice of appearance under old S. 41A where arrest is not required in the first instance for certain offences."
+      },
+      {
+        "provision_ref": "BNSS S. 482",
+        "content": "BNSS S. 482 (old CrPC S. 438) provides for anticipatory bail — direction for grant of bail to person apprehending arrest. High Courts and Courts of Session may grant such direction on conditions."
+      },
+      {
+        "provision_ref": "BNSS S. 480",
+        "content": "BNSS S. 480 (old CrPC S. 437) concerns bail in case of non-bailable offence when the accused is in custody before a court other than High Court or Court of Session."
+      }
+    ]
+  },
+  {
+    "title": "Bharatiya Nyaya Sanhita, 2023",
+    "source_url": "https://www.indiacode.nic.in/",
+    "source_authority": "India Code / Ministry of Law and Justice",
+    "jurisdiction": "India",
+    "document_type": "statute",
+    "version_info": "BNS 2023",
+    "provisions": ["offences", "murder", "cheating", "FIR refusal"],
+    "chunks": [
+      {
+        "provision_ref": "BNS S. 103",
+        "content": "BNS S. 103 (old IPC S. 302) deals with punishment for murder. Prosecution requires establishing intentional causing of death with requisite mens rea; false implication and evidence quality are central trial issues."
+      },
+      {
+        "provision_ref": "BNS S. 199",
+        "content": "BNS S. 199 (old IPC S. 166A) addresses public servant disobeying direction under law, including refusal to record information relating to cognizable offences in certain situations. Often invoked alongside BNSS FIR remedies."
+      },
+      {
+        "provision_ref": "BNS S. 318",
+        "content": "BNS S. 318 (old IPC S. 420) concerns cheating and dishonestly inducing delivery of property. Essential ingredients include deception, dishonest inducement, and delivery/retention of property."
+      },
+      {
+        "provision_ref": "BNS S. 316",
+        "content": "BNS S. 316 (old IPC S. 406) criminal breach of trust — entrustment and dishonest misappropriation or conversion."
+      }
+    ]
+  },
+  {
+    "title": "Bharatiya Sakshya Adhiniyam, 2023",
+    "source_url": "https://www.indiacode.nic.in/",
+    "source_authority": "India Code / Ministry of Law and Justice",
+    "jurisdiction": "India",
+    "document_type": "statute",
+    "version_info": "BSA 2023",
+    "provisions": ["electronic evidence", "admissibility"],
+    "chunks": [
+      {
+        "provision_ref": "BSA S. 63",
+        "content": "BSA S. 63 (corresponding to Evidence Act S. 65B) governs admissibility of electronic records. Secondary electronic evidence typically requires a certificate under the statutory scheme; practitioners must verify current certificate requirements from the official BSA text."
+      }
+    ]
+  },
+  {
+    "title": "Constitution of India — Fundamental Rights (selected)",
+    "source_url": "https://legislative.gov.in/constitution-of-india",
+    "source_authority": "Legislative Department / Government of India",
+    "jurisdiction": "India",
+    "document_type": "constitution",
+    "version_info": "Constitution of India",
+    "provisions": ["Art. 14", "Art. 19", "Art. 21", "Art. 22", "Art. 32", "Art. 226"],
+    "chunks": [
+      {
+        "provision_ref": "Art. 21, Constitution of India",
+        "content": "Article 21: No person shall be deprived of his life or personal liberty except according to procedure established by law. Expanded by Maneka Gandhi and later cases to include fair, just and reasonable procedure; informs arrest safeguards, speedy trial, and dignity."
+      },
+      {
+        "provision_ref": "Art. 22, Constitution of India",
+        "content": "Article 22 provides protections regarding arrest and detention including right to be informed of grounds, consult a legal practitioner, and be produced before a magistrate within 24 hours, subject to exceptions for preventive detention laws."
+      },
+      {
+        "provision_ref": "Art. 14, Constitution of India",
+        "content": "Article 14 guarantees equality before the law and equal protection of the laws within the territory of India."
+      },
+      {
+        "provision_ref": "Art. 226, Constitution of India",
+        "content": "Article 226 empowers High Courts to issue writs for enforcement of fundamental rights and for any other purpose — frequently used for FIR registration mandamus and police inaction remedies."
+      },
+      {
+        "provision_ref": "Art. 32, Constitution of India",
+        "content": "Article 32 is the right to move the Supreme Court for enforcement of fundamental rights by appropriate proceedings / writs."
+      }
+    ]
+  },
+  {
+    "title": "Code of Criminal Procedure, 1973 (historical counterparts)",
+    "source_url": "https://www.indiacode.nic.in/",
+    "source_authority": "India Code",
+    "jurisdiction": "India",
+    "document_type": "statute",
+    "version_info": "CrPC 1973 — superseded in force by BNSS 2023; retained for mapping",
+    "provisions": ["S. 154", "S. 156", "S. 438"],
+    "chunks": [
+      {
+        "provision_ref": "CrPC S. 154",
+        "content": "CrPC S. 154 historically governed FIR registration for cognizable offences. Mapping: BNSS S. 173. Lalita Kumari held registration mandatory for cognizable offences."
+      },
+      {
+        "provision_ref": "CrPC S. 438",
+        "content": "CrPC S. 438 historically provided anticipatory bail. Mapping: BNSS S. 482."
+      },
+      {
+        "provision_ref": "CrPC S. 156(3)",
+        "content": "CrPC S. 156(3) empowered Magistrates to order police investigation. Mapping: BNSS S. 175(3)."
+      }
+    ]
+  },
+  {
+    "title": "Consumer Protection Act, 2019",
+    "source_url": "https://www.indiacode.nic.in/handle/123456789/15256",
+    "source_authority": "India Code",
+    "jurisdiction": "India",
+    "document_type": "statute",
+    "version_info": "Act No. 35 of 2019",
+    "provisions": ["consumer complaints", "commissions"],
+    "chunks": [
+      {
+        "provision_ref": "CPA 2019 — consumer complaint framework",
+        "content": "The Consumer Protection Act, 2019 provides District, State and National Consumer Disputes Redressal Commissions. Confirm pecuniary jurisdiction, limitation, and e-filing via official NCDRC / state commission portals."
+      }
+    ]
+  },
+  {
+    "title": "Code on Wages, 2019",
+    "source_url": "https://www.indiacode.nic.in/handle/123456789/15730",
+    "source_authority": "India Code / Ministry of Law and Justice",
+    "jurisdiction": "India",
+    "document_type": "statute",
+    "version_info": "Act No. 29 of 2019",
+    "provisions": ["wages", "minimum wages"],
+    "chunks": [
+      {
+        "provision_ref": "Code on Wages, 2019 — wage payment",
+        "content": "The Code on Wages, 2019 consolidates laws relating to wages. Unpaid wage disputes require confirmation of wage period, employer identity, and the applicable authority under the Code and state notifications. Verify commencement status on India Code / e-Gazette."
+      }
+    ]
+  }
+]

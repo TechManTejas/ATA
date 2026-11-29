@@ -2,6 +2,7 @@ from app.models.user import User, UserRole
 from app.models.conversation import Conversation, ConversationMode, Message, MessageRole
 from app.models.case import Case, CaseFolder, CaseStatus
 from app.models.legal import LegalDocument, LegalChunk
+from app.models.legal_extra import CaseWorkProduct, JudgmentNode, StatuteMapEntry, TreatmentEdge
 from app.models.learning import LearningProgress, QuizAttempt
 from app.models.research import ResearchNote, UploadedDocument
 from app.models.voice import VoiceSession
@@ -34,6 +35,10 @@ __all__ = [
     "OutboundReview",
     "LegalDocument",
     "LegalChunk",
+    "StatuteMapEntry",
+    "JudgmentNode",
+    "TreatmentEdge",
+    "CaseWorkProduct",
     "LearningProgress",
     "QuizAttempt",
     "ResearchNote",

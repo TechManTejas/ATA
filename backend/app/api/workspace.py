@@ -459,22 +459,36 @@ async def download_approved_review(review_id: UUID, user: CurrentUser, db: DbSes
     if row.status != "approved":
         raise HTTPException(status_code=400, detail="Review must be approved before download")
     payload = row.payload or {}
-    fmt = (payload.get("format") or "docx").lower()
-    data, media, filename = _build_export_bytes(
-        title=payload.get("title") or "A.T.A. export",
-        body_markdown=payload.get("body_markdown") or "",
-        citations=payload.get("citations") or [],
-        fmt=fmt,
-        user_email=user.email,
-        case_id=row.case_id,
-    )
+
+    if row.kind == "court_pack" and payload.get("storage_path"):
+        from pathlib import Path
+
+        from app.services.crypto_at_rest import decrypt_bytes
+
+        path = Path(str(payload["storage_path"]))
+        if not path.exists():
+            raise HTTPException(status_code=404, detail="Court pack file missing")
+        data = decrypt_bytes(path.read_bytes())
+        filename = str(payload.get("filename") or path.name)
+        media = "application/zip"
+        fmt = "zip"
+    else:
+        fmt = (payload.get("format") or "docx").lower()
+        data, media, filename = _build_export_bytes(
+            title=payload.get("title") or "A.T.A. export",
+            body_markdown=payload.get("body_markdown") or "",
+            citations=payload.get("citations") or [],
+            fmt=fmt,
+            user_email=user.email,
+            case_id=row.case_id,
+        )
     await write_audit(
         db,
         user_id=user.id,
         action="export.download",
         resource_type="outbound_review",
         resource_id=str(row.id),
-        meta={"format": fmt},
+        meta={"format": fmt, "kind": row.kind},
     )
     await db.flush()
     return Response(

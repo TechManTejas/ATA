@@ -1,0 +1,27 @@
+{
+  "judgments": [
+    {"cite_key": "lalita_kumari_2014", "name": "Lalita Kumari v. Govt. of U.P.", "citation": "(2014) 2 SCC 1", "year": 2014, "court": "Supreme Court of India", "holding": "FIR registration is mandatory for cognizable offences; preliminary inquiry only in limited categories.", "source_url": "https://www.sci.gov.in/"},
+    {"cite_key": "dk_basu_1997", "name": "D.K. Basu v. State of W.B.", "citation": "(1997) 1 SCC 416", "year": 1997, "court": "Supreme Court of India", "holding": "Arrest and detention safeguards; guidelines for police.", "source_url": "https://www.sci.gov.in/"},
+    {"cite_key": "arnesh_kumar_2014", "name": "Arnesh Kumar v. State of Bihar", "citation": "(2014) 8 SCC 273", "year": 2014, "court": "Supreme Court of India", "holding": "Arrest not automatic for offences punishable up to 7 years; checklist for police/magistrates.", "source_url": "https://www.sci.gov.in/"},
+    {"cite_key": "maneka_gandhi_1978", "name": "Maneka Gandhi v. Union of India", "citation": "(1978) 1 SCC 248", "year": 1978, "court": "Supreme Court of India", "holding": "Art. 21 procedure must be fair, just and reasonable.", "source_url": "https://www.sci.gov.in/"},
+    {"cite_key": "joginder_kumar_1994", "name": "Joginder Kumar v. State of U.P.", "citation": "(1994) 4 SCC 260", "year": 1994, "court": "Supreme Court of India", "holding": "Arrest must be justified; not routine.", "source_url": "https://www.sci.gov.in/"},
+    {"cite_key": "sakiri_vasu_2008", "name": "Sakiri Vasu v. State of U.P.", "citation": "(2008) 2 SCC 409", "year": 2008, "court": "Supreme Court of India", "holding": "Remedies for non-registration / improper investigation including Magistrate under S. 156(3).", "source_url": "https://www.sci.gov.in/"},
+    {"cite_key": "gurbaksh_singh_1980", "name": "Gurbaksh Singh Sibbia v. State of Punjab", "citation": "(1980) 2 SCC 565", "year": 1980, "court": "Supreme Court of India", "holding": "Anticipatory bail principles; discretionary and fact-sensitive.", "source_url": "https://www.sci.gov.in/"},
+    {"cite_key": "siddharam_2011", "name": "Siddharam Satlingappa Mhetre v. State of Maharashtra", "citation": "(2011) 1 SCC 694", "year": 2011, "court": "Supreme Court of India", "holding": "Factors for anticipatory bail; liberty emphasis.", "source_url": "https://www.sci.gov.in/"},
+    {"cite_key": "satender_kumar_2022", "name": "Satender Kumar Antil v. CBI", "citation": "(2022) 10 SCC 51", "year": 2022, "court": "Supreme Court of India", "holding": "Bail guidelines categorising offences; unnecessary arrests discouraged.", "source_url": "https://www.sci.gov.in/"},
+    {"cite_key": "anvar_pv_2014", "name": "Anvar P.V. v. P.K. Basheer", "citation": "(2014) 10 SCC 473", "year": 2014, "court": "Supreme Court of India", "holding": "S. 65B certificate requirements for electronic evidence.", "source_url": "https://www.sci.gov.in/"},
+    {"cite_key": "arjun_panditrao_2020", "name": "Arjun Panditrao Khotkar v. Kailash Kushanrao Gorantyal", "citation": "(2020) 7 SCC 1", "year": 2020, "court": "Supreme Court of India", "holding": "Clarifies S. 65B certificate; supersedes conflicting readings of Anvar in part.", "source_url": "https://www.sci.gov.in/"},
+    {"cite_key": "shafhi_mohammad_2018", "name": "Shafhi Mohammad v. State of H.P.", "citation": "(2018) 2 SCC 801", "year": 2018, "court": "Supreme Court of India", "holding": "Earlier relaxation on 65B certificate — later confined by Arjun Panditrao.", "source_url": "https://www.sci.gov.in/"}
+  ],
+  "edges": [
+    {"from": "lalita_kumari_2014", "to": "sakiri_vasu_2008", "relation": "followed", "note": "FIR / investigation remedies consistent with mandatory registration principle"},
+    {"from": "arnesh_kumar_2014", "to": "joginder_kumar_1994", "relation": "followed", "note": "Arrest not mechanical"},
+    {"from": "arnesh_kumar_2014", "to": "dk_basu_1997", "relation": "followed", "note": "Arrest safeguards"},
+    {"from": "satender_kumar_2022", "to": "arnesh_kumar_2014", "relation": "followed", "note": "Bail/arrest restraint continuum"},
+    {"from": "siddharam_2011", "to": "gurbaksh_singh_1980", "relation": "followed", "note": "Anticipatory bail discretion"},
+    {"from": "arjun_panditrao_2020", "to": "anvar_pv_2014", "relation": "followed", "note": "Reaffirms certificate core of Anvar"},
+    {"from": "arjun_panditrao_2020", "to": "shafhi_mohammad_2018", "relation": "overruled", "note": "Confines / overrules Shafhi relaxation on 65B"},
+    {"from": "maneka_gandhi_1978", "to": "dk_basu_1997", "relation": "cited", "note": "Art. 21 fairness informs arrest jurisprudence"},
+    {"from": "lalita_kumari_2014", "to": "maneka_gandhi_1978", "relation": "cited", "note": "Liberty / due process backdrop"}
+  ]
+}

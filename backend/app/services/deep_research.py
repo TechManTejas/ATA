@@ -135,8 +135,21 @@ async def treatment_check(
     citation: str,
     *,
     proposition: str | None = None,
+    db=None,
 ) -> dict[str, Any]:
-    """Shepardize-style treatment heuristic via grounded research (not a formal citator)."""
+    """Graph-first landmark treatment; LLM fill gaps at low confidence."""
+    if db is not None:
+        try:
+            from app.services.treatment_graph import graph_treatment
+
+            hit = await graph_treatment(db, citation)
+            if hit:
+                hit["input_citation"] = citation
+                hit["proposition"] = proposition
+                return hit
+        except Exception:
+            pass
+
     system = (
         "You are A.T.A. citation treatment analyst (India). Mimic Shepard's/KeyCite style caution.\n"
         "Return ONLY JSON:\n"
@@ -168,4 +181,6 @@ async def treatment_check(
     data = _parse_json(raw)
     data["web_sources"] = web or []
     data["input_citation"] = citation
+    data["confidence"] = "low"
+    data["source"] = "llm_heuristic"
     return data

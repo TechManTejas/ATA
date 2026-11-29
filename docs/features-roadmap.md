@@ -2,7 +2,7 @@
 
 **Awaaz · Tathya · Adhikar** — voice-first Indian legal intelligence.
 
-Honest status: **Done** = production-usable; **Partial** = API/UI exists but depth ≠ Harvey; **Todo** = missing.
+Honest status: **Done** = production-usable MVP; **Partial** = API/UI exists but depth ≠ Harvey; **Todo** = missing.
 
 ---
 
@@ -14,14 +14,18 @@ Honest status: **Done** = production-usable; **Partial** = API/UI exists but dep
 - [x] Clarifying questions before answering
 - [x] Short summarized answers + “Show full explanation”
 - [x] Live web-grounded answers (Gemini search) with source chips
-- [x] BNSS/BNS/BSA ↔ old CrPC/IPC mapping (prompt + section hints; not full statute DB)
+- [x] BNSS/BNS/BSA ↔ old CrPC/IPC **verified map** (JSON + DB `StatuteMap` + `/api/legal/code-map`; Talk + citation integrity wired)
 
 ### Cases & documents
 - [x] Cases workspace (create / list / open / delete)
 - [x] Upload PDF + images + Office/email formats
-- [x] AI document analysis + case rollup
+- [x] AI document analysis + case rollup + **extracted_fields**
 - [x] Matter workspace (parties, issues, timeline, exhibits, shares, ask)
 - [x] “Talk about this case” with case context
+- [x] **Vault extraction grid** (editable columns + verification flags)
+- [x] **TipTap Analysis** work products (versions, export → HITL)
+- [x] **Court pack ZIP** (cause title, pleading, verification, annexures) + HITL review
+- [x] **Procedure agents** (FIR / bail / labour / eviction / consumer → checklist + draft + portal deep-links)
 
 ### Product shell
 - [x] Web app (Talk, Cases, History, Settings) — Research folded into Case command center
@@ -39,11 +43,11 @@ Honest status: **Done** = production-usable; **Partial** = API/UI exists but dep
 
 | # | Feature | Status |
 |---|---------|--------|
-| 1 | Deep legal research with verified primary sources + pin cites | Partial (LLM + web + thin seed corpus; stub embeddings) |
+| 1 | Deep legal research with verified primary sources + pin cites | Partial (**real 384-d embeddings** + curated BNS/BNSS/BSA/Constitution seed + pgvector hybrid; not full India Code) |
 | 2 | Multi-jurisdiction research (all Indian states + central) | Partial (jurisdiction string; no state statute libraries) |
-| 3 | Precedent finder | Partial (LLM/web analogous authorities; no judgment DB) |
-| 4 | Citation treatment checks | Partial (heuristic, not Shepard’s/KeyCite) |
-| 5 | Matter-type playbooks / workflows | Partial (4 playbooks + **runner** that creates issues; not full agent) |
+| 3 | Precedent finder | Partial (LLM/web + corpus; no full judgment DB) |
+| 4 | Citation treatment checks | Partial (**landmark JudgmentNode/TreatmentEdge graph-first**; LLM gaps at low confidence — not Shepard’s completeness) |
+| 5 | Matter-type playbooks / workflows | Partial (playbooks + **procedure_graph** runners; portal deep-links only, not live e-filing) |
 
 ---
 
@@ -51,12 +55,12 @@ Honest status: **Done** = production-usable; **Partial** = API/UI exists but dep
 
 | # | Feature | Status |
 |---|---------|--------|
-| 6 | Bulk document vault (folders, matters, versions, permissions) | Partial (folders + versions + **folder-scoped CaseShare ACL**; no bulk zip UX) |
-| 7 | Contract review & redlines | Partial (JSON risks + **OOXML redline DOCX** download; not full track-changes UI) |
-| 8 | Clause extraction & comparison | Partial (pairwise LLM over truncated text) |
-| 9 | Due diligence Q&A | Partial (**vault RAG chunks** + LLM; not deal checklist engine) |
-| 10 | Drafting: notices, complaints, petitions, memos, emails | Partial (8 templates → markdown; not court-form packs) |
-| 11 | Table / chronology extraction | Partial (LLM chronology; not structural PDF tables) |
+| 6 | Bulk document vault (folders, matters, versions, permissions) | Partial (folders + versions + ACL; **extraction spreadsheet** Done MVP) |
+| 7 | Contract review & redlines | Partial (JSON risks + OOXML redline DOCX; not full track-changes UI) |
+| 8 | Clause extraction & comparison | Partial (pairwise LLM; vault grid columns for clauses) |
+| 9 | Due diligence Q&A | Partial (vault RAG + embeddings; not deal checklist engine) |
+| 10 | Drafting: notices, complaints, petitions, memos, emails | Partial (templates + Analysis editor + **court pack ZIP**) |
+| 11 | Table / chronology extraction | Partial (LLM chronology + extraction grid) |
 | 12 | Multi-format + OCR | Partial (many formats; vision OCR when keyed) |
 
 ---
@@ -79,8 +83,8 @@ Honest status: **Done** = production-usable; **Partial** = API/UI exists but dep
 |---|---------|--------|
 | 18 | Project-based chats | Done |
 | 19 | Saved prompts / firm playbooks | Partial (per-user prompts; firm-wide share incomplete) |
-| 20 | Citation integrity | Partial (deterministic+LLM-capped; not India Code verified) |
-| 21 | Export to Word / PDF with footnotes | Partial (DOCX footnote markers + authorities section; Indic PDF limited) |
+| 20 | Citation integrity | Partial (deterministic+LLM-capped + **map-backed trust boost**) |
+| 21 | Export to Word / PDF with footnotes | Partial (DOCX + HITL; Indic PDF limited) |
 | 22 | Audit log | Done (per-user) |
 
 ---
@@ -102,8 +106,8 @@ Honest status: **Done** = production-usable; **Partial** = API/UI exists but dep
 | 26 | Indian data residency + encryption at rest | Partial (region flag + app Fernet; prod requires key; not dedicated IN VPC) |
 | 27 | Privilege / no-training controls | Done (Settings + LLM metadata) |
 | 28 | SSO, firm admin, usage billing | Todo |
-| 29 | Human-in-loop review before send | Partial (second-reviewer required for low integrity; self-acknowledge only if send_ready) |
-| 30 | Hallucination guards + citation confidence | Partial (fail-closed parse; source-grounded score floor) |
+| 29 | Human-in-loop review before send | Partial (HITL for exports + **court packs**; second-reviewer for low integrity) |
+| 30 | Hallucination guards + citation confidence | Partial (fail-closed parse; map-backed floor) |
 
 ---
 
@@ -111,21 +115,27 @@ Honest status: **Done** = production-usable; **Partial** = API/UI exists but dep
 
 | # | Feature | Status |
 |---|---------|--------|
-| 31 | BNS / BNSS / BSA + old IPC / CrPC mapping | Partial (prompt map; not full statute ingest) |
-| 32 | State labour / police / consumer portal integrations | Partial (URL catalogs, not live APIs) |
+| 31 | BNS / BNSS / BSA + old IPC / CrPC mapping | Done MVP (seeded map table + API + Talk/integrity wiring; expandable) |
+| 32 | State labour / police / consumer portal integrations | Partial (URL catalogs / deep-links in procedure agents, not live APIs) |
 | 33 | Vernacular drafting + voice in 13+ languages | Done (Talk + draft language) |
-| 34 | Legal aid / DLSA pathways | Partial (bundles + prompts) |
+| 34 | Legal aid / DLSA pathways | Partial (bundles + prompts + portal links) |
 
 ---
 
-## 9. Next build order (autonomy path)
+## 9. Harvey MVP shipped (this epic)
 
-1. **Primary law corpus + real embeddings** — replace stub retrieval  
-2. **Matter agent** — playbook → draft → exhibits → HITL → export pack without babysitting  
-3. **Court-ready export packs** — cause title, verification, annexures ZIP  
-4. **True India Code pin verification**  
-5. **SSO / firm roles / comments**  
-6. **Mobile Cases**
+1. Primary law corpus + real embeddings + pgvector hybrid_search  
+2. Verified old↔new statute map  
+3. Landmark treatment graph  
+4. TipTap Analysis + CaseWorkProduct versions  
+5. Vault extraction grid  
+6. Court-ready pack ZIP + HITL  
+7. India procedure agents (checklist/draft/portals — **not** live e-filing)
+
+### Still out of scope
+- Full India Code scrape / paid SCC license  
+- Live e-filing to eCourts / CCTNS  
+- Multiplayer collaborative editing / firm SSO  
 
 ---
 

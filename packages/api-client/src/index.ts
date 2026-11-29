@@ -479,6 +479,141 @@ export class AtaApiClient {
     });
   }
 
+  listWorkProducts(caseId: string) {
+    return this.request<
+      Array<{
+        id: string;
+        title: string;
+        kind: string;
+        body_html: string;
+        body_markdown: string;
+        version: number;
+        parent_id?: string | null;
+        created_at: string;
+        updated_at: string;
+      }>
+    >(`/api/cases/${caseId}/work-products`);
+  }
+
+  saveWorkProduct(
+    caseId: string,
+    body: {
+      title: string;
+      kind?: string;
+      body_html?: string;
+      body_markdown?: string;
+      new_version?: boolean;
+    },
+  ) {
+    return this.request<{
+      id: string;
+      title: string;
+      kind: string;
+      body_html: string;
+      body_markdown: string;
+      version: number;
+      parent_id?: string | null;
+      created_at: string;
+      updated_at: string;
+    }>(`/api/cases/${caseId}/work-products`, {
+      method: "POST",
+      body: JSON.stringify({
+        title: body.title,
+        kind: body.kind || "analysis",
+        body_html: body.body_html || "",
+        body_markdown: body.body_markdown || "",
+        new_version: Boolean(body.new_version),
+      }),
+    });
+  }
+
+  getExtractionGrid(caseId: string) {
+    return this.request<{
+      columns: Array<{ id: string; label: string }>;
+      rows: Array<{
+        document_id: string;
+        filename: string;
+        doc_kind: string;
+        verified: boolean;
+        fields: Record<string, unknown>;
+        summary?: string;
+      }>;
+    }>(`/api/cases/${caseId}/extraction-grid`);
+  }
+
+  patchExtractionGrid(
+    caseId: string,
+    body: {
+      columns?: Array<{ id: string; label: string }>;
+      cell?: { document_id: string; field_id: string; value: unknown };
+    },
+  ) {
+    return this.request<{
+      columns: Array<{ id: string; label: string }>;
+      rows: Array<{
+        document_id: string;
+        filename: string;
+        doc_kind: string;
+        verified: boolean;
+        fields: Record<string, unknown>;
+        summary?: string;
+      }>;
+    }>(`/api/cases/${caseId}/extraction-grid`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+  }
+
+  createCourtPack(
+    caseId: string,
+    body: {
+      pack_type?: string;
+      work_product_id?: string;
+      include_vault_files?: boolean;
+      submit_review?: boolean;
+    } = {},
+  ) {
+    return this.request<{
+      pack_id: string;
+      filename: string;
+      pack_type: string;
+      review_id?: string | null;
+      bytes: number;
+      message?: string;
+    }>(`/api/cases/${caseId}/court-pack`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  listProcedures() {
+    return this.request<Array<{ id: string; title: string; summary?: string }>>("/api/cases/procedures");
+  }
+
+  runProcedure(caseId: string, procedureId: string, facts = "") {
+    return this.request<Record<string, unknown>>(`/api/cases/${caseId}/procedures/run`, {
+      method: "POST",
+      body: JSON.stringify({ procedure_id: procedureId, facts }),
+    });
+  }
+
+  async legalCodeMap(ref?: string) {
+    const q = ref ? `?ref=${encodeURIComponent(ref)}` : "";
+    const res = await this.request<{
+      ref?: string | null;
+      entries: Array<{
+        id?: string;
+        old_ref: string;
+        new_ref: string;
+        act_pair?: string;
+        notes?: string;
+        source_url?: string;
+        chip?: string;
+      }>;
+    }>(`/api/legal/code-map${q}`);
+    return res.entries || [];
+  }
+
   listReviews(statusFilter?: string) {
     const q = statusFilter ? `?status_filter=${encodeURIComponent(statusFilter)}` : "";
     return this.request<

@@ -755,21 +755,28 @@ async def run_citizen_pipeline(
     return state
 
 
-SECTION_MAP = (
-    "Verified new↔old mapping (use exactly; never pair a new section with a different old one): "
-    "BNSS↔CrPC: S. 35↔S. 41 (arrest without warrant; 35(3)↔41A notice), S. 36↔S. 41B (arrest memo), "
-    "S. 38↔S. 41D (lawyer during interrogation), S. 43(5)↔S. 46(4) (women not arrested after sunset), "
-    "S. 47↔S. 50 (grounds of arrest), S. 48↔S. 50A (inform relative), S. 58↔S. 57 (24-hour production), "
-    "S. 173↔S. 154 (FIR; 173(1) allows e-FIR and Zero FIR), S. 173(4)↔S. 154(3) (complaint to SP when FIR refused), "
-    "S. 175(3)↔S. 156(3) (Magistrate orders investigation/FIR), S. 180↔S. 161, S. 183↔S. 164, S. 187↔S. 167 (remand), "
-    "S. 193↔S. 173 (charge-sheet), S. 223↔S. 200 (complaint case before Magistrate), "
-    "S. 478↔S. 436, S. 480↔S. 437, S. 482↔S. 438 (anticipatory bail), S. 483↔S. 439, S. 528↔S. 482 (High Court inherent powers). "
-    "BNS↔IPC: S. 199↔S. 166A (public servant refusing to record FIR), S. 103↔S. 302, S. 115↔S. 323, "
-    "S. 303↔S. 379 (theft), S. 308↔S. 384 (extortion), S. 316↔S. 406, S. 318↔S. 420 (cheating), "
-    "S. 351↔S. 506, S. 356↔S. 499/500, S. 85↔S. 498A. BSA↔Evidence Act: S. 63↔S. 65B. "
-    "Landmark: Lalita Kumari v. Govt. of U.P., (2014) 2 SCC 1 — FIR registration is mandatory for cognizable offences; "
-    "D.K. Basu v. State of W.B., (1997) 1 SCC 416 — arrest safeguards. "
-)
+def _build_section_map() -> str:
+    try:
+        from app.services.statute_map import _json_entries
+
+        pairs = [f"{e.get('new_ref')}↔{e.get('old_ref')}" for e in _json_entries()]
+        body = "; ".join(pairs) if pairs else ""
+    except Exception:
+        body = ""
+    if not body:
+        body = (
+            "BNSS↔CrPC: S. 173↔S. 154; S. 175(3)↔S. 156(3); S. 482↔S. 438; "
+            "BNS↔IPC: S. 103↔S. 302; S. 318↔S. 420; BSA↔Evidence Act: S. 63↔S. 65B"
+        )
+    return (
+        "Verified new↔old mapping (use exactly; never pair a new section with a different old one): "
+        f"{body}. "
+        "Landmark: Lalita Kumari v. Govt. of U.P., (2014) 2 SCC 1 — FIR registration is mandatory for cognizable offences; "
+        "D.K. Basu v. State of W.B., (1997) 1 SCC 416 — arrest safeguards. "
+    )
+
+
+SECTION_MAP = _build_section_map()
 
 
 async def _translate_previous_answer(

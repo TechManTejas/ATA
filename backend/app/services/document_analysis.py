@@ -55,13 +55,21 @@ ANALYSIS_PROMPT = (
     "  ],\n"
     '  "next_steps": ["concrete action 1", "concrete action 2"],\n'
     '  "risks": ["risk or gap"],\n'
-    '  "extracted_text": "full readable text transcribed from the document/image"\n'
+    '  "extracted_text": "full readable text transcribed from the document/image",\n'
+    '  "extracted_fields": {\n'
+    '    "parties": "comma-separated party names",\n'
+    '    "effective_date": "YYYY-MM-DD or date as written",\n'
+    '    "amounts": "money amounts if any",\n'
+    '    "clauses": "key operative clauses short",\n'
+    '    "jurisdiction_place": "place/police station/court if stated"\n'
+    "  }\n"
     "}\n"
     "Rules:\n"
     "- Prefer new criminal codes (BNS/BNSS/BSA 2023) with old CrPC/IPC in brackets when relevant.\n"
     "- Never invent section numbers. If unsure, omit or mark confidence low.\n"
     "- If the file is an image of a document, OCR/transcribe into extracted_text.\n"
     "- provisions and articles must be useful for fighting or defending the matter.\n"
+    "- Fill extracted_fields from the document; use empty string when unknown.\n"
 )
 
 

@@ -138,9 +138,12 @@ async def precedents_endpoint(
 async def treatment_endpoint(
     body: TreatmentRequest,
     user: CurrentUser,
+    db: DbSession,
     _: None = Depends(enforce_rate_limit),
 ) -> dict:
-    return await research_svc.treatment_check(body.citation, proposition=body.proposition)
+    return await research_svc.treatment_check(
+        body.citation, proposition=body.proposition, db=db
+    )
 
 
 @router.get("/playbooks")

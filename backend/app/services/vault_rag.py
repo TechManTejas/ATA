@@ -8,7 +8,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from app.legal.retrieval import stub_embed
+from app.legal.embeddings import embed_text as stub_embed
 from app.models.research import UploadedDocument
 from app.services.case_access import AccessGrant, filter_documents_async
 from app.services.crypto_at_rest import plain_document_text

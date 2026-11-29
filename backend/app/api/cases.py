@@ -195,6 +195,13 @@ async def create_case(body: CaseCreate, user: CurrentUser, db: DbSession) -> dic
     return _case_list_item(case, 0)
 
 
+@router.get("/procedures")
+async def list_case_procedures(user: CurrentUser) -> list:
+    from app.agents.procedure_graph import list_procedures
+
+    return list_procedures()
+
+
 @router.get("/{case_id}", response_model=CaseDetail)
 async def get_case(case_id: UUID, user: CurrentUser, db: DbSession) -> dict:
     case = await require_case_access(db, user.id, case_id, min_role="viewer", with_docs=True)
@@ -431,3 +438,254 @@ async def talk_about_case(case_id: UUID, user: CurrentUser, db: DbSession) -> di
     db.add(conv)
     await db.flush()
     return {"conversation_id": conv.id, "case_id": case.id, "title": conv.title}
+
+
+# ——— Work products (Analysis editor) ———
+
+
+class WorkProductIn(BaseModel):
+    title: str = Field(min_length=1, max_length=400)
+    kind: str = "analysis"
+    body_html: str = ""
+    body_markdown: str = ""
+    new_version: bool = False
+
+
+class WorkProductOut(BaseModel):
+    id: UUID
+    case_id: UUID
+    title: str
+    kind: str
+    body_html: str
+    body_markdown: str
+    version: int
+    parent_id: UUID | None = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+@router.get("/{case_id}/work-products", response_model=list[WorkProductOut])
+async def list_work_products(case_id: UUID, user: CurrentUser, db: DbSession) -> list:
+    from app.models.legal_extra import CaseWorkProduct
+
+    await require_case_access(db, user.id, case_id, min_role="viewer")
+    rows = (
+        await db.execute(
+            select(CaseWorkProduct)
+            .where(CaseWorkProduct.case_id == case_id)
+            .order_by(CaseWorkProduct.updated_at.desc())
+        )
+    ).scalars().all()
+    return list(rows)
+
+
+@router.post("/{case_id}/work-products", response_model=WorkProductOut, status_code=status.HTTP_201_CREATED)
+async def create_work_product(
+    case_id: UUID, body: WorkProductIn, user: CurrentUser, db: DbSession
+) -> object:
+    from app.models.legal_extra import CaseWorkProduct
+
+    await require_case_access(db, user.id, case_id, min_role="editor")
+    latest = (
+        await db.execute(
+            select(CaseWorkProduct)
+            .where(CaseWorkProduct.case_id == case_id, CaseWorkProduct.kind == body.kind)
+            .order_by(CaseWorkProduct.version.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    version = (latest.version + 1) if latest and body.new_version else (latest.version if latest and not body.new_version else 1)
+    parent_id = latest.id if latest and body.new_version else None
+    if latest and not body.new_version:
+        latest.title = body.title
+        latest.body_html = body.body_html
+        latest.body_markdown = body.body_markdown
+        latest.updated_at = datetime.now(timezone.utc)
+        await db.flush()
+        return latest
+    wp = CaseWorkProduct(
+        case_id=case_id,
+        user_id=user.id,
+        title=body.title,
+        kind=body.kind,
+        body_html=body.body_html,
+        body_markdown=body.body_markdown,
+        version=version,
+        parent_id=parent_id,
+    )
+    db.add(wp)
+    await db.flush()
+    return wp
+
+
+# ——— Extraction grid ———
+
+DEFAULT_EXTRACT_COLUMNS = [
+    {"id": "parties", "label": "Parties"},
+    {"id": "effective_date", "label": "Effective date"},
+    {"id": "amounts", "label": "Amounts"},
+    {"id": "clauses", "label": "Clauses"},
+    {"id": "jurisdiction_place", "label": "Place / PS / Court"},
+]
+
+
+@router.get("/{case_id}/extraction-grid")
+async def get_extraction_grid(case_id: UUID, user: CurrentUser, db: DbSession) -> dict:
+    case = await require_case_access(db, user.id, case_id, min_role="viewer", with_docs=True)
+    meta = dict(case.meta or {})
+    columns = meta.get("extraction_columns") or DEFAULT_EXTRACT_COLUMNS
+    rows = []
+    for d in case.documents or []:
+        analysis = d.analysis or {}
+        fields = dict(analysis.get("extracted_fields") or {})
+        verified = bool(analysis.get("summary"))
+        rows.append(
+            {
+                "document_id": str(d.id),
+                "filename": d.filename,
+                "doc_kind": d.doc_kind,
+                "verified": verified,
+                "fields": fields,
+                "summary": analysis.get("summary"),
+            }
+        )
+    return {"columns": columns, "rows": rows}
+
+
+class ExtractionGridPatch(BaseModel):
+    columns: list[dict] | None = None
+    cell: dict | None = None  # {document_id, field_id, value}
+
+
+@router.patch("/{case_id}/extraction-grid")
+async def patch_extraction_grid(
+    case_id: UUID, body: ExtractionGridPatch, user: CurrentUser, db: DbSession
+) -> dict:
+    case = await require_case_access(db, user.id, case_id, min_role="editor", with_docs=True)
+    meta = dict(case.meta or {})
+    if body.columns is not None:
+        meta["extraction_columns"] = body.columns
+        case.meta = meta
+    if body.cell:
+        doc_id = UUID(str(body.cell.get("document_id")))
+        field_id = str(body.cell.get("field_id") or "")
+        value = body.cell.get("value")
+        doc = next((d for d in (case.documents or []) if d.id == doc_id), None)
+        if not doc:
+            raise HTTPException(status_code=404, detail="Document not found")
+        analysis = dict(doc.analysis or {})
+        fields = dict(analysis.get("extracted_fields") or {})
+        fields[field_id] = value
+        analysis["extracted_fields"] = fields
+        doc.analysis = analysis
+    case.updated_at = datetime.now(timezone.utc)
+    await db.flush()
+    return await get_extraction_grid(case_id, user, db)
+
+
+# ——— Court pack ———
+
+
+class CourtPackRequest(BaseModel):
+    pack_type: str = "generic_petition"
+    work_product_id: UUID | None = None
+    include_vault_files: bool = True
+    submit_review: bool = True
+
+
+@router.post("/{case_id}/court-pack")
+async def create_court_pack(
+    case_id: UUID, body: CourtPackRequest, user: CurrentUser, db: DbSession
+) -> dict:
+    from app.models.matter import OutboundReview
+    from app.services.court_packs import PACK_TYPES, build_court_pack_zip
+    from app.services.crypto_at_rest import encrypt_bytes as enc_b
+
+    case = await require_case_access(db, user.id, case_id, min_role="editor")
+    pack_type = body.pack_type if body.pack_type in PACK_TYPES else "generic_petition"
+    raw, filename = await build_court_pack_zip(
+        db,
+        case=case,
+        pack_type=pack_type,
+        work_product_id=body.work_product_id,
+        include_vault_files=body.include_vault_files,
+    )
+    settings = get_settings()
+    out_dir = Path(settings.upload_dir) / "packs" / str(user.id)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pack_id = uuid.uuid4()
+    path = out_dir / f"{pack_id}_{filename}"
+    path.write_bytes(enc_b(raw))
+
+    review_id = None
+    if body.submit_review:
+        review = OutboundReview(
+            user_id=user.id,
+            case_id=case.id,
+            kind="court_pack",
+            status="pending",
+            payload={
+                "title": f"Court pack · {PACK_TYPES.get(pack_type, pack_type)}",
+                "pack_type": pack_type,
+                "storage_path": str(path),
+                "filename": filename,
+                "bytes": len(raw),
+            },
+        )
+        db.add(review)
+        await db.flush()
+        review_id = str(review.id)
+
+    return {
+        "pack_id": str(pack_id),
+        "filename": filename,
+        "pack_type": pack_type,
+        "review_id": review_id,
+        "bytes": len(raw),
+        "message": "Pack queued for HITL review" if review_id else "Pack written",
+    }
+
+
+# ——— Procedure agents ———
+
+
+class ProcedureRunIn(BaseModel):
+    procedure_id: str
+    facts: str = ""
+
+
+@router.post("/{case_id}/procedures/run")
+async def run_case_procedure(
+    case_id: UUID, body: ProcedureRunIn, user: CurrentUser, db: DbSession
+) -> dict:
+    from app.agents.procedure_graph import run_procedure
+    from app.models.legal_extra import CaseWorkProduct
+
+    case = await require_case_access(db, user.id, case_id, min_role="editor")
+    result = await run_procedure(
+        db,
+        case_id=case_id,
+        procedure_id=body.procedure_id,
+        facts=body.facts or case.summary or case.title,
+        jurisdiction=case.jurisdiction,
+    )
+    draft = result.get("draft") or {}
+    md = draft.get("body_markdown") or ""
+    if md:
+        wp = CaseWorkProduct(
+            case_id=case_id,
+            user_id=user.id,
+            title=draft.get("title") or f"Procedure · {body.procedure_id}",
+            kind="draft",
+            body_markdown=md,
+            body_html=f"<pre>{md}</pre>",
+            version=1,
+            meta={"procedure_id": body.procedure_id},
+        )
+        db.add(wp)
+        await db.flush()
+        result["work_product_id"] = str(wp.id)
+    return result
+
