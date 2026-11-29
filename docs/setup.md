@@ -8,10 +8,9 @@
 
 ## Quick start (one command)
 
-```bash
-cp .env.example .env
-# Add GEMINI_API_KEY (or other LLM keys) to .env for real answers
+**Working API keys are not required.** The stack starts without a `.env` file.
 
+```bash
 docker compose up --build
 ```
 
@@ -24,6 +23,21 @@ This starts **Postgres + Redis + API + Web**.
 | Health | http://localhost:8000/health |
 
 Stop with `Ctrl+C`, or run detached with `docker compose up --build -d`.
+
+### Optional env file
+
+```bash
+cp .env.example .env
+# Optionally add GEMINI_API_KEY (or OPENAI_API_KEY / ANTHROPIC_API_KEY) for live LLM answers
+```
+
+`.env.example` lists every variable with placeholders. Never commit real keys (`.env` is gitignored).
+
+Without keys:
+
+- UI banner: *API key is not there — add an API key to move forward*
+- AI features show **key not set** and use `StubLLMProvider`
+- Auth, Cases vault, Talk shell, and health still work
 
 ## Frontend hot-reload (optional)
 
@@ -59,11 +73,7 @@ pnpm --filter @ata/mobile start
 
 Point `EXPO_PUBLIC_API_URL` at your machine LAN IP when testing on a device.
 
-## API keys
-
-Without `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`, the backend uses `StubLLMProvider` so conversations still run with structured clarification and disclaimer responses. Add a real key for production-quality answers.
-
 ## Health checks
 
-- API: `GET http://localhost:8000/health`
+- API: `GET http://localhost:8000/health` — includes `llm_provider_configured` and `llm_message`
 - Docs: `http://localhost:8000/docs`

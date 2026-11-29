@@ -43,7 +43,14 @@ export class AtaApiClient {
   }
 
   health() {
-    return this.request<{ status: string; llm_provider_configured: boolean }>("/health");
+    return this.request<{
+      status: string;
+      llm_provider_configured: boolean;
+      missing_llm_keys?: string[];
+      llm_message?: string | null;
+      database?: string;
+      redis?: string;
+    }>("/health");
   }
 
   languages() {

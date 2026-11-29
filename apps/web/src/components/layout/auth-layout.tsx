@@ -31,8 +31,8 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
   }, [loading, user, router]);
 
   return (
-    <div className="bg-app min-h-[100dvh] text-foreground lg:h-[100dvh] lg:overflow-hidden">
-      <div className="mx-auto grid min-h-[100dvh] max-w-[1280px] lg:h-full lg:min-h-0 lg:grid-cols-[1.05fr_1fr]">
+    <div className="bg-app h-full min-h-0 overflow-auto text-foreground lg:overflow-hidden">
+      <div className="mx-auto grid min-h-full max-w-[1280px] lg:h-full lg:min-h-0 lg:grid-cols-[1.05fr_1fr]">
         <aside className="relative hidden min-h-0 p-4 lg:flex lg:flex-col">
           <div className="relative flex h-full flex-col overflow-hidden rounded-2xl bg-[rgb(128_24_40)] px-9 py-[4vh] text-white dark:bg-[rgb(70_12_22)]">
             <div className="bg-grid pointer-events-none absolute inset-0 opacity-60 [--foreground:255_255_255]" />
