@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import CurrentUser, DbSession, enforce_rate_limit
-from app.schemas.legal import LegalSearchRequest, LegalSearchResponse
 from app.legal.retrieval import hybrid_search
+from app.schemas.legal import LegalSearchRequest, LegalSearchResponse
+from app.services.statute_map import lookup_code_map
 
 router = APIRouter(prefix="/legal", tags=["legal"])
 
@@ -15,3 +16,14 @@ async def search_legal(
     _: None = Depends(enforce_rate_limit),
 ) -> LegalSearchResponse:
     return await hybrid_search(db, body)
+
+
+@router.get("/code-map")
+async def code_map(
+    user: CurrentUser,
+    db: DbSession,
+    ref: str | None = Query(default=None),
+    _: None = Depends(enforce_rate_limit),
+) -> dict:
+    entries = await lookup_code_map(db, ref)
+    return {"ref": ref, "entries": entries}

@@ -90,8 +90,19 @@ async def me(user: CurrentUser) -> User:
 @router.patch("/me", response_model=UserOut)
 async def update_me(body: UserUpdate, user: CurrentUser, db: DbSession) -> User:
     data = body.model_dump(exclude_unset=True)
+    prev_train = user.training_consent
     for k, v in data.items():
         setattr(user, k, v)
+    if "training_consent" in data and data["training_consent"] != prev_train:
+        db.add(
+            AuditLog(
+                user_id=user.id,
+                action="privacy.training_consent",
+                resource_type="user",
+                resource_id=str(user.id),
+                meta={"training_consent": bool(data["training_consent"])},
+            )
+        )
     await db.flush()
     return user
 
@@ -102,6 +113,7 @@ async def delete_me(user: CurrentUser, db: DbSession) -> None:
     from sqlalchemy import delete
     from app.models.conversation import Conversation, Message
     from app.models.learning import LearningProgress, QuizAttempt
+    from app.models.case import Case
     from app.models.research import ResearchNote, UploadedDocument
     from app.models.voice import VoiceSession
 
@@ -115,6 +127,7 @@ async def delete_me(user: CurrentUser, db: DbSession) -> None:
     await db.execute(delete(QuizAttempt).where(QuizAttempt.user_id == user.id))
     await db.execute(delete(ResearchNote).where(ResearchNote.user_id == user.id))
     await db.execute(delete(UploadedDocument).where(UploadedDocument.user_id == user.id))
+    await db.execute(delete(Case).where(Case.user_id == user.id))
     await db.execute(delete(VoiceSession).where(VoiceSession.user_id == user.id))
     db.add(AuditLog(user_id=user.id, action="user.delete", resource_type="user", resource_id=str(user.id)))
     await db.delete(user)

@@ -3,19 +3,17 @@
 @tailwind utilities;
 
 /*
- * Tokens are RGB channels so Tailwind opacity modifiers (bg-accent/15) work.
- * Brand: maroon (accent), light red (rose), white, black. Flat colour, no gradients.
- * Light: warm paper white canvas, black ink, maroon accent.
- * Dark: true black canvas, charcoal surfaces, brighter maroon-red accent for contrast.
+ * Harvey-inspired shell: cool off-white canvas, hairline borders, charcoal ink.
+ * Brand accent stays ATA maroon / rose — never purple.
  */
 :root {
-  --background: 250 248 247;
+  --background: 247 247 246;
   --surface: 255 255 255;
-  --surface-2: 244 239 238;
-  --foreground: 12 10 10;
-  --muted: 110 100 100;
-  --border: 230 223 222;
-  --primary: 12 10 10;
+  --surface-2: 242 242 241;
+  --foreground: 23 23 23;
+  --muted: 115 115 115;
+  --border: 228 228 226;
+  --primary: 23 23 23;
   --primary-foreground: 255 255 255;
   --accent: 128 24 40;
   --accent-foreground: 255 255 255;
@@ -24,19 +22,19 @@
   --danger: 200 30 30;
   --success: 22 128 74;
   --ring: 128 24 40;
-  --shadow-color: 40 10 14;
+  --shadow-color: 23 23 23;
   color-scheme: light;
 }
 
 .dark {
-  --background: 9 8 8;
-  --surface: 20 18 18;
-  --surface-2: 30 26 26;
-  --foreground: 246 242 241;
-  --muted: 163 154 153;
-  --border: 44 38 38;
-  --primary: 246 242 241;
-  --primary-foreground: 12 10 10;
+  --background: 14 14 14;
+  --surface: 22 22 22;
+  --surface-2: 32 32 32;
+  --foreground: 245 245 245;
+  --muted: 161 161 161;
+  --border: 48 48 48;
+  --primary: 245 245 245;
+  --primary-foreground: 14 14 14;
   --accent: 196 52 72;
   --accent-foreground: 255 255 255;
   --accent-soft: 44 16 21;
@@ -60,7 +58,7 @@ body {
 body {
   color: rgb(var(--foreground));
   background-color: rgb(var(--background));
-  font-family: var(--font-body), "Segoe UI", sans-serif;
+  font-family: var(--font-body), "Space Grotesk", "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   transition:
     background-color 0.25s ease,
@@ -68,10 +66,9 @@ body {
 }
 
 ::selection {
-  background: rgb(var(--accent) / 0.25);
+  background: rgb(var(--accent) / 0.22);
 }
 
-/* Thin, theme-aware scrollbars */
 * {
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--border)) transparent;
@@ -86,40 +83,54 @@ body {
     background-color: rgb(var(--background));
   }
 
-  /* Hairline engineering grid, used sparingly on brand panels */
   .bg-grid {
     background-image:
-      linear-gradient(rgb(var(--foreground) / 0.06) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(var(--foreground) / 0.06) 1px, transparent 1px);
+      linear-gradient(rgb(var(--foreground) / 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--foreground) / 0.04) 1px, transparent 1px);
     background-size: 48px 48px;
   }
 
   .glass {
-    background: rgb(var(--background) / 0.85);
+    background: rgb(var(--background) / 0.88);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+  }
+
+  .shadow-soft {
+    box-shadow:
+      0 1px 0 rgb(var(--shadow-color) / 0.03),
+      0 4px 14px -8px rgb(var(--shadow-color) / 0.12);
   }
 
   .shadow-elevated {
     box-shadow:
       0 1px 0 rgb(var(--shadow-color) / 0.04),
-      0 6px 20px -10px rgb(var(--shadow-color) / 0.18);
+      0 10px 28px -14px rgb(var(--shadow-color) / 0.22);
   }
 
   .dark .shadow-elevated {
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.02);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.04);
   }
 
   .label-mono {
     font-family: var(--font-mono), ui-monospace, monospace;
     font-size: 10.5px;
     font-weight: 500;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
   }
 
   .ring-hairline {
     box-shadow: 0 0 0 1px rgb(var(--border));
+  }
+
+  /* Harvey-like panel */
+  .hv-panel {
+    @apply rounded-xl border border-border bg-surface;
+  }
+
+  .hv-divider {
+    @apply border-border/80;
   }
 }
 
@@ -193,33 +204,43 @@ body {
   animation: ata-shimmer 2.2s linear infinite;
 }
 
-/* Assistant markdown */
 .ata-prose {
-  font-size: 15px;
-  line-height: 1.65;
+  font-size: 14.5px;
+  line-height: 1.7;
   color: rgb(var(--foreground) / 0.92);
 }
 .ata-prose p {
-  margin: 0.35rem 0;
+  margin: 0.4rem 0;
 }
 .ata-prose p:first-child {
   margin-top: 0;
 }
+.ata-prose h1,
+.ata-prose h2,
 .ata-prose h3 {
-  margin: 1rem 0 0.35rem;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgb(var(--accent));
+  margin: 1.15rem 0 0.4rem;
+  font-family: var(--font-display), var(--font-body), sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: rgb(var(--foreground));
 }
-.ata-prose h3:first-child {
+.ata-prose h1 {
+  font-size: 1.35rem;
+}
+.ata-prose h2 {
+  font-size: 1.15rem;
+}
+.ata-prose h3 {
+  font-size: 0.95rem;
+}
+.ata-prose h3:first-child,
+.ata-prose h2:first-child,
+.ata-prose h1:first-child {
   margin-top: 0;
 }
 .ata-prose ul,
 .ata-prose ol {
-  margin: 0.35rem 0;
+  margin: 0.4rem 0;
   padding-left: 1.15rem;
 }
 .ata-prose ul {
@@ -229,7 +250,7 @@ body {
   list-style: decimal;
 }
 .ata-prose li {
-  margin: 0.2rem 0;
+  margin: 0.25rem 0;
 }
 .ata-prose li::marker {
   color: rgb(var(--muted));
@@ -247,4 +268,9 @@ body {
 }
 .ata-prose a:hover {
   text-decoration-color: rgb(var(--accent));
+}
+.ata-prose sup {
+  font-size: 0.7em;
+  color: rgb(var(--muted));
+  font-weight: 600;
 }

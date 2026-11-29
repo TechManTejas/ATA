@@ -7,13 +7,8 @@ import {
   Check,
   ChevronDown,
   Copy,
-  Gavel,
-  Landmark,
+  Keyboard,
   Mic,
-  Scale,
-  Search,
-  ShieldCheck,
-  Sparkles,
   Square,
   Volume2,
   VolumeX,
@@ -31,14 +26,12 @@ import { detectClientLanguage, toSpeechLocale } from "@/lib/language";
 import { getAutoSpeak, notifyConversationsChanged, setAutoSpeakPref } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
-const SUGGESTIONS = [
-  { icon: Landmark, label: "Salary not paid", text: "My employer hasn't paid my salary for 2 months. What can I do?" },
-  { icon: ShieldCheck, label: "FIR refused", text: "पुलिस ने मेरी FIR दर्ज करने से मना कर दिया, मैं क्या करूँ?" },
-  { icon: Scale, label: "Deposit withheld", text: "माझ्या घरमालकाने डिपॉझिट परत दिले नाही, मी काय करू?" },
-  { icon: Gavel, label: "Rights on arrest", text: "What are my rights if the police arrest me?" },
+const THINKING_STEPS = [
+  "Understanding your situation",
+  "Checking Constitution & statutes",
+  "Searching live official sources",
+  "Drafting a clear answer",
 ];
-
-const THINKING_STEPS = ["Understanding your situation", "Checking Constitution & statutes", "Searching live official sources", "Drafting a clear answer"];
 
 function ThinkingSteps() {
   const [step, setStep] = useState(0);
@@ -47,138 +40,155 @@ function ThinkingSteps() {
     return () => clearInterval(t);
   }, []);
   return (
-    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
-      <LogoMark className="h-8 w-8 rounded-lg" />
-      <div className="min-w-0 flex-1 rounded-2xl border border-border/70 bg-surface/80 px-4 py-3 shadow-soft">
-        <div className="space-y-2">
-          {THINKING_STEPS.map((label, i) => (
-            <div
-              key={label}
+    <div className="mx-auto max-w-2xl rounded-2xl border border-border bg-surface/80 px-4 py-3 shadow-soft">
+      <div className="space-y-2">
+        {THINKING_STEPS.map((label, i) => (
+          <div
+            key={label}
+            className={cn(
+              "flex items-center gap-2.5 text-[13px] transition-all duration-500",
+              i < step ? "text-muted" : i === step ? "font-medium text-foreground" : "text-muted/40",
+            )}
+          >
+            <span
               className={cn(
-                "flex items-center gap-2.5 text-[13px] transition-all duration-500",
-                i < step ? "text-muted" : i === step ? "font-semibold text-foreground" : "text-muted/40",
+                "flex h-4 w-4 items-center justify-center rounded-full",
+                i < step ? "bg-success/15 text-success" : i === step ? "bg-accent/15 text-accent" : "bg-surface-2",
               )}
             >
-              <span
-                className={cn(
-                  "flex h-4 w-4 items-center justify-center rounded-full",
-                  i < step ? "bg-success/15 text-success" : i === step ? "bg-accent/15 text-accent" : "bg-surface-2",
-                )}
-              >
-                {i < step ? (
-                  <Check className="h-2.5 w-2.5" strokeWidth={3} />
-                ) : i === step ? (
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-                ) : null}
-              </span>
-              {i === step ? <span className="ata-shimmer">{label}…</span> : label}
-            </div>
-          ))}
-        </div>
+              {i < step ? (
+                <Check className="h-2.5 w-2.5" strokeWidth={3} />
+              ) : i === step ? (
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+              ) : null}
+            </span>
+            {i === step ? <span className="ata-shimmer">{label}…</span> : label}
+          </div>
+        ))}
       </div>
-    </motion.div>
-  );
-}
-
-function VoiceOrb({
-  size,
-  recording,
-  speaking,
-  loading,
-  onClick,
-}: {
-  size: "lg" | "sm";
-  recording: boolean;
-  speaking: boolean;
-  loading: boolean;
-  onClick: () => void;
-}) {
-  const lg = size === "lg";
-  return (
-    <div
-      className={cn(
-        "relative flex shrink-0 items-center justify-center",
-        lg ? "h-32 w-32 [@media(max-height:760px)]:h-24 [@media(max-height:760px)]:w-24" : "h-14 w-14",
-      )}
-    >
-      {(recording || speaking) && (
-        <>
-          <span className="ata-pulse-ring absolute inset-0 rounded-full border-2 border-accent/40" />
-          <span className="ata-pulse-ring absolute -inset-3 rounded-full border border-accent/20" style={{ animationDelay: "0.45s" }} />
-        </>
-      )}
-      {lg && (
-        <>
-          <span className="absolute inset-0 rounded-full border border-border" />
-          <span className="absolute inset-[14px] rounded-full border border-accent/25" />
-          {!recording && !speaking && !loading && <span className="ata-breathe absolute inset-[14px] rounded-full bg-accent/[0.07]" />}
-        </>
-      )}
-      <button
-        type="button"
-        onClick={onClick}
-        aria-label={speaking ? "Stop speaking" : recording ? "Stop listening" : "Start talking"}
-        className={cn(
-          "relative z-10 flex items-center justify-center rounded-full text-white transition-all duration-200",
-          lg
-            ? "h-20 w-20 shadow-ring [@media(max-height:760px)]:h-16 [@media(max-height:760px)]:w-16"
-            : "h-12 w-12",
-          recording
-            ? "scale-105 bg-primary text-primary-foreground"
-            : speaking
-              ? "bg-accent hover:bg-primary hover:text-primary-foreground"
-              : "bg-accent hover:brightness-110",
-        )}
-      >
-        {recording || speaking ? (
-          <Square className={cn("fill-current", lg ? "h-6 w-6" : "h-4 w-4")} />
-        ) : loading ? (
-          <span className="flex h-5 items-end gap-[3px]">
-            {[0, 1, 2, 3].map((i) => (
-              <span key={i} className="ata-wave-bar h-5 w-[3px] rounded-full bg-current" style={{ animationDelay: `${i * 0.12}s` }} />
-            ))}
-          </span>
-        ) : (
-          <Mic className={lg ? "h-7 w-7" : "h-5 w-5"} strokeWidth={2} />
-        )}
-      </button>
     </div>
   );
 }
 
-function AssistantActions({
-  message,
-  speakingId,
-  onSpeak,
+/** Raised 3D mic — pops when voice-active, softens when idle */
+function VoiceOrb({
+  recording,
+  speaking,
+  loading,
+  focused,
+  onClick,
+  size = 120,
 }: {
-  message: Message;
-  speakingId: string | null;
-  onSpeak: (m: Message) => void;
+  recording: boolean;
+  speaking: boolean;
+  loading: boolean;
+  focused: boolean;
+  onClick: () => void;
+  size?: number;
 }) {
-  const [copied, setCopied] = useState(false);
-  const isSpeaking = speakingId === message.id;
+  const active = recording || speaking || loading;
+  const bars = 7;
+
   return (
-    <div className="mt-2 flex items-center gap-1 text-muted">
-      <button
-        type="button"
-        onClick={() => onSpeak(message)}
-        className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium transition hover:bg-surface-2 hover:text-foreground"
+    <div className="relative flex flex-col items-center">
+      <div
+        className="relative flex items-center justify-center"
+        style={{ width: size + 80, height: size + 80 }}
       >
-        {isSpeaking ? <Square className="h-3 w-3 fill-current" /> : <Volume2 className="h-3.5 w-3.5" />}
-        {isSpeaking ? "Stop" : "Listen"}
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          void navigator.clipboard?.writeText(message.content);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1400);
-        }}
-        className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium transition hover:bg-surface-2 hover:text-foreground"
-      >
-        {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
-        {copied ? "Copied" : "Copy"}
-      </button>
+        {/* Depth pedestal */}
+        <span
+          aria-hidden
+          className={cn(
+            "absolute bottom-[18%] left-1/2 h-4 w-[58%] -translate-x-1/2 rounded-[100%] transition-all duration-500",
+            focused ? "bg-accent/25 blur-md scale-110" : "bg-foreground/10 blur-sm scale-100",
+          )}
+        />
+
+        {focused && (
+          <>
+            <span
+              className={cn(
+                "absolute inset-0 rounded-full border ata-pulse-ring",
+                recording ? "border-accent/40" : speaking ? "border-rose/45" : "border-accent/25",
+              )}
+            />
+            <span
+              className={cn(
+                "absolute inset-4 rounded-full border ata-pulse-ring",
+                recording ? "border-accent/25" : speaking ? "border-rose/30" : "border-accent/15",
+              )}
+              style={{ animationDelay: "0.35s" }}
+            />
+            <span
+              className="absolute inset-8 rounded-full border border-accent/10 ata-pulse-ring"
+              style={{ animationDelay: "0.7s" }}
+            />
+          </>
+        )}
+
+        <motion.button
+          type="button"
+          onClick={onClick}
+          aria-label={speaking ? "Stop speaking" : recording ? "Stop listening" : "Start talking"}
+          animate={{
+            y: focused ? -10 : 0,
+            scale: focused ? 1.08 : 0.92,
+            filter: focused ? "blur(0px) brightness(1)" : "blur(0.6px) brightness(0.92)",
+          }}
+          transition={{ type: "spring", stiffness: 280, damping: 22 }}
+          className={cn(
+            "relative z-10 flex items-center justify-center rounded-full text-white outline-none",
+            "focus-visible:ring-4 focus-visible:ring-accent/30",
+            recording ? "bg-primary" : "bg-accent",
+          )}
+          style={{
+            width: size,
+            height: size,
+            boxShadow: focused
+              ? `
+                0 2px 0 rgb(80 12 22),
+                0 8px 0 rgb(90 14 26),
+                0 14px 0 rgb(70 10 18),
+                0 22px 40px -8px rgb(128 24 40 / 0.55),
+                inset 0 2px 3px rgb(255 255 255 / 0.28),
+                inset 0 -6px 12px rgb(0 0 0 / 0.28)
+              `
+              : `
+                0 1px 0 rgb(80 12 22 / 0.5),
+                0 4px 0 rgb(90 14 26 / 0.45),
+                0 8px 18px -6px rgb(128 24 40 / 0.35),
+                inset 0 1px 2px rgb(255 255 255 / 0.18),
+                inset 0 -4px 8px rgb(0 0 0 / 0.22)
+              `,
+          }}
+        >
+          {/* Specular highlight */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-[10%] rounded-full opacity-40"
+            style={{
+              background:
+                "radial-gradient(circle at 35% 28%, rgb(255 255 255 / 0.55), transparent 55%)",
+            }}
+          />
+
+          {speaking || loading ? (
+            <span className="relative z-10 flex h-11 items-end gap-[3px]">
+              {Array.from({ length: bars }).map((_, i) => (
+                <span
+                  key={i}
+                  className="ata-wave-bar w-[3px] rounded-full bg-white"
+                  style={{ height: 28, animationDelay: `${i * 0.08}s` }}
+                />
+              ))}
+            </span>
+          ) : recording ? (
+            <Square className="relative z-10 h-8 w-8 fill-current" />
+          ) : (
+            <Mic className="relative z-10 h-10 w-10" strokeWidth={1.7} />
+          )}
+        </motion.button>
+      </div>
     </div>
   );
 }
@@ -190,11 +200,10 @@ function AnswerDetails({ details }: { details: string }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-muted transition hover:border-accent/40 hover:text-accent"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-accent"
       >
         {open ? "Hide full explanation" : "Show full explanation"}
-        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
       </button>
       <AnimatePresence initial={false}>
         {open && (
@@ -202,10 +211,9 @@ function AnswerDetails({ details }: { details: string }) {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
             className="overflow-hidden"
           >
-            <div className="mt-3 border-t border-border/60 pt-3">
+            <div className="ata-prose mt-3 border-t border-border/60 pt-3">
               <Markdown text={details} />
             </div>
           </motion.div>
@@ -217,13 +225,17 @@ function AnswerDetails({ details }: { details: string }) {
 
 export function TalkExperience({
   conversationId,
+  caseId,
   onConversationCreated,
 }: {
   conversationId?: string;
+  caseId?: string;
   onConversationCreated?: (id: string) => void;
 }) {
   const { user } = useAuth();
   const [id, setId] = useState(conversationId);
+  const [linkedCaseId, setLinkedCaseId] = useState<string | undefined>(caseId);
+  const [caseTitle, setCaseTitle] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [title, setTitle] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -232,6 +244,7 @@ export function TalkExperience({
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [activeLang, setActiveLang] = useState(user?.preferred_language || "en");
+  const [chatMode, setChatMode] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const { speak, stop, speaking } = useTts();
@@ -251,12 +264,25 @@ export function TalkExperience({
   }, [speaking]);
 
   useEffect(() => {
+    const cid = linkedCaseId || caseId;
+    if (!cid) {
+      setCaseTitle(null);
+      return;
+    }
+    void api
+      .getCase(cid)
+      .then((c) => setCaseTitle(c.title))
+      .catch(() => setCaseTitle(null));
+  }, [linkedCaseId, caseId]);
+
+  useEffect(() => {
     if (!conversationId) return;
     void api
       .getConversation(conversationId)
       .then((d) => {
         setMessages(d.messages);
         setTitle(d.title);
+        if (d.case_id) setLinkedCaseId(d.case_id);
         const last = [...d.messages].reverse().find((m) => m.language || m.content);
         if (last) {
           const lang = last.language || detectClientLanguage(last.content, activeLang);
@@ -285,15 +311,22 @@ export function TalkExperience({
     const el = inputRef.current;
     if (!el) return;
     el.style.height = "0px";
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [input]);
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [input, chatMode]);
 
   async function ensureConversation(firstText: string) {
     if (id) return id;
-    const conv = await api.createConversation("citizen", activeLang || user?.preferred_language || "en", firstText.slice(0, 60));
+    const conv = await api.createConversation(
+      "citizen",
+      activeLang || user?.preferred_language || "en",
+      firstText.slice(0, 60),
+      linkedCaseId || caseId,
+    );
     setId(conv.id);
+    if (conv.case_id) setLinkedCaseId(conv.case_id);
     onConversationCreated?.(conv.id);
-    window.history.replaceState(null, "", `/talk?c=${conv.id}`);
+    const caseQ = conv.case_id || linkedCaseId || caseId;
+    window.history.replaceState(null, "", `/talk?c=${conv.id}${caseQ ? `&case=${caseQ}` : ""}`);
     return conv.id;
   }
 
@@ -364,6 +397,9 @@ export function TalkExperience({
 
   const recording = voice.state === "RECORDING" || voice.state === "TRANSCRIBING";
   const hasChat = messages.length > 0;
+  const firstName = (user?.full_name || "").split(" ")[0];
+  /** Voice focus mode — chat blurs while mic is live */
+  const voiceFocused = recording || speaking || loading;
 
   function onOrbClick() {
     if (speaking) {
@@ -381,27 +417,28 @@ export function TalkExperience({
   const statusLabel = recording
     ? "Listening… speak naturally"
     : speaking
-      ? "Speaking — tap to stop"
+      ? "A.T.A. is speaking — tap to stop"
       : loading
-        ? "Researching your answer"
-        : "Tap to speak in any language";
-
-  const firstName = (user?.full_name || "").split(" ")[0];
+        ? "Thinking…"
+        : hasChat
+          ? "Tap mic to talk again"
+          : "Tap the mic and speak in any language";
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden">
-      <header className="relative z-10 flex shrink-0 items-center justify-between gap-3 border-b border-border/50 px-4 py-3 md:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <LogoMark className="h-8 w-8 md:hidden" />
-          <div className="min-w-0">
-            <p className="truncate font-display text-[15px] font-bold tracking-tight">{title || "New conversation"}</p>
-            <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
-              <span className="h-1.5 w-1.5 rounded-full bg-success" />
-              Live legal research · 13 Indian languages
-            </p>
-          </div>
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-background">
+      <header
+        className={cn(
+          "relative z-30 flex shrink-0 items-center justify-between gap-3 border-b border-border/60 px-4 py-3 transition-all duration-500 md:px-6",
+          voiceFocused && hasChat && "pointer-events-none blur-[2px] opacity-55",
+        )}
+      >
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold tracking-tight">{title || "Talk"}</p>
+          <p className="truncate text-[11px] text-muted">
+            {caseTitle ? `Matter · ${caseTitle}` : "Voice-first · 13 Indian languages"}
+          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -411,182 +448,232 @@ export function TalkExperience({
                 return !v;
               });
             }}
-            title={autoSpeak ? "Answers are read aloud" : "Answers are text only"}
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted transition hover:text-foreground"
+            title={autoSpeak ? "Voice replies on" : "Voice replies off"}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-foreground"
           >
             {autoSpeak ? <Volume2 className="h-3.5 w-3.5 text-accent" /> : <VolumeX className="h-3.5 w-3.5" />}
             <span className="hidden sm:inline">{autoSpeak ? "Voice on" : "Voice off"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setChatMode((v) => !v)}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition",
+              chatMode ? "bg-accent/10 text-accent" : "text-muted hover:bg-surface-2 hover:text-foreground",
+            )}
+          >
+            <Keyboard className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{chatMode ? "Chat on" : "Type instead"}</span>
           </button>
           <ThemeToggle className="md:hidden" />
         </div>
       </header>
 
-      {hasChat ? (
-        <div ref={scrollRef} className="relative z-10 min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[760px] space-y-6 px-4 py-6 md:px-6">
-            {messages.map((m) =>
-              m.role === "user" ? (
-                <motion.div
-                  key={m.id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25 }}
-                  className="flex justify-end"
-                >
-                  <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-lg bg-primary px-4 py-3 text-[15px] leading-relaxed text-primary-foreground shadow-soft">
-                    {m.content}
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key={m.id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
-                  className="flex gap-3"
-                >
-                  <LogoMark className="mt-0.5 h-8 w-8 rounded-lg" />
-                  <div className="min-w-0 flex-1">
-                    {m.structured?.kind === "clarification" ? (
-                      <div className="rounded-2xl border border-accent/25 bg-accent/[0.06] px-4 py-3">
-                        <p className="mb-1 flex items-center gap-1.5 label-mono text-accent">
-                          <Sparkles className="h-3 w-3" /> Quick question
-                        </p>
-                        <p className="text-[15px] leading-relaxed text-foreground">{m.content}</p>
-                      </div>
-                    ) : (
-                      <div className="rounded-2xl border border-border/70 bg-surface/80 px-4 py-3.5 shadow-soft backdrop-blur">
-                        <Markdown text={m.content} />
-                        {m.citations && m.citations.length > 0 && (
-                          <div className="mt-4 border-t border-border/60 pt-3">
-                            <p className="mb-2 flex items-center gap-1.5 label-mono text-muted">
-                              <Search className="h-3 w-3" /> Sources
-                            </p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {m.citations.slice(0, 6).map((c, i) => (
-                                <SourceChip key={`${c.source_url}-${i}`} citation={c} index={i} />
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                        {typeof m.structured?.details === "string" && m.structured.details.trim() && (
-                          <AnswerDetails details={m.structured.details} />
-                        )}
-                      </div>
-                    )}
-                    <AssistantActions message={m} speakingId={speakingId} onSpeak={speakMessage} />
-                  </div>
-                </motion.div>
-              ),
-            )}
-            {loading && <ThinkingSteps />}
+      <div className="relative min-h-0 flex-1">
+        {!hasChat ? (
+          /* Empty voice stage */
+          <div className="flex h-full flex-col items-center justify-center px-4">
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-4 max-w-md text-center"
+            >
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
+                Awaaz · Tathya · Adhikar
+              </p>
+              <h1 className="mt-2 font-display text-[clamp(1.75rem,4vw,2.5rem)] font-semibold leading-[1.1] tracking-[-0.03em]">
+                {firstName ? `Namaste, ${firstName}.` : "Namaste."}
+                <br />
+                <span className="text-accent">Just speak.</span>
+              </h1>
+            </motion.div>
+
+            <VoiceOrb
+              recording={recording}
+              speaking={speaking}
+              loading={loading}
+              focused
+              onClick={onOrbClick}
+              size={140}
+            />
+            <p className="mt-2 text-sm font-medium text-muted">{statusLabel}</p>
             <AnimatePresence>
               {recording && voice.transcript && (
-                <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-br-lg border border-dashed border-accent/50 bg-accent/10 px-4 py-3 text-[15px] text-foreground/80">
-                    {voice.transcript}
-                  </div>
-                </motion.div>
+                <motion.p
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="mx-auto mt-3 max-w-lg text-center text-[15px] italic text-foreground/85"
+                >
+                  “{voice.transcript}”
+                </motion.p>
               )}
             </AnimatePresence>
-          </div>
-        </div>
-      ) : (
-        <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-3">
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="flex w-full max-w-2xl flex-col items-center text-center"
-          >
-            <span className="label-mono mb-3 inline-flex items-center gap-2 text-muted [@media(max-height:700px)]:hidden">
-              <span className="h-1.5 w-1.5 bg-accent" /> Awaaz · Tathya · Adhikar
-            </span>
-            <h1 className="font-display text-[clamp(28px,5vh,48px)] font-semibold leading-[1.05] tracking-[-0.035em]">
-              {firstName ? `Namaste, ${firstName}.` : "Namaste."}
-              <br />
-              <span className="text-accent">Know your rights.</span>
-            </h1>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted [@media(max-height:760px)]:hidden">
-              Speak or type in your language. A.T.A. asks what it needs, then answers with the Constitution, the right law and official links.
-            </p>
-
-            <div className="my-[3vh]">
-              <VoiceOrb size="lg" recording={recording} speaking={speaking} loading={loading} onClick={onOrbClick} />
-              <p className="mt-2 text-xs font-semibold text-muted">{statusLabel}</p>
-              {recording && voice.transcript && (
-                <p className="mx-auto mt-2 max-w-sm text-sm italic text-foreground/80">“{voice.transcript}”</p>
-              )}
-            </div>
-
-            <div className="grid w-full gap-2 sm:grid-cols-2">
-              {SUGGESTIONS.map((s, i) => {
-                const Icon = s.icon;
-                return (
-                  <motion.button
-                    key={s.label}
-                    type="button"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.15 + i * 0.06 }}
-                    onClick={() => void send(s.text)}
-                    className="group flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-left transition hover:border-accent"
-                  >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent transition group-hover:bg-accent group-hover:text-accent-foreground">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold">{s.label}</span>
-                      <span className="mt-0.5 line-clamp-1 block text-xs text-muted [@media(max-height:600px)]:hidden">{s.text}</span>
-                    </span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          </motion.div>
-        </div>
-      )}
-
-      <div className="relative z-10 shrink-0 px-4 pb-3 pt-2 md:px-6 md:pb-5">
-        <div className="mx-auto w-full max-w-[760px]">
-          {(error || voice.error) && (
-            <p className="mb-2 rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-center text-xs text-danger">
-              {error || voice.error}
-            </p>
-          )}
-          <form
-            onSubmit={onSubmit}
-            className="flex items-end gap-2 rounded-2xl border border-border bg-surface p-1.5 shadow-elevated transition focus-within:border-accent/50"
-          >
-            {hasChat && (
-              <VoiceOrb size="sm" recording={recording} speaking={speaking} loading={loading} onClick={onOrbClick} />
+            {(error || voice.error) && (
+              <p className="mt-3 text-center text-xs text-danger">{error || voice.error}</p>
             )}
-            <textarea
-              ref={inputRef}
-              rows={1}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={onKeyDown}
-              placeholder={recording ? "Listening…" : "Describe your situation in any language…"}
+            {!chatMode && (
+              <button
+                type="button"
+                onClick={() => setChatMode(true)}
+                className="mt-8 text-xs font-medium text-muted underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Prefer typing? Open chat
+              </button>
+            )}
+          </div>
+        ) : (
+          /* Immersive single chat + floating center mic */
+          <>
+            <div
+              ref={scrollRef}
               className={cn(
-                "max-h-40 min-h-[48px] flex-1 resize-none bg-transparent py-3 text-[15px] leading-6 outline-none placeholder:text-muted/70",
-                hasChat ? "px-1" : "px-4",
+                "h-full overflow-y-auto transition-all duration-500 ease-out",
+                voiceFocused
+                  ? "pointer-events-none scale-[0.985] opacity-45 blur-[3.5px]"
+                  : "opacity-100 blur-0",
               )}
-            />
-            <button
-              type="submit"
-              disabled={loading || !input.trim()}
-              aria-label="Send"
-              className="mb-1 mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition enabled:hover:scale-105 disabled:opacity-30"
             >
-              <ArrowUp className="h-4 w-4" strokeWidth={2.5} />
-            </button>
-          </form>
-          <p className="mt-2 text-center text-[11px] text-muted [@media(max-height:600px)]:hidden">
-            {hasChat ? statusLabel + " · " : ""}General legal information, not a substitute for a lawyer.
-          </p>
-        </div>
+              <div className="w-full space-y-5 px-4 pb-44 pt-5 md:px-8 lg:px-10">
+                {messages.map((m) =>
+                  m.role === "user" ? (
+                    <motion.div
+                      key={m.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex justify-end"
+                    >
+                      <div className="max-w-[min(42%,28rem)] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-4 py-3 text-[15px] leading-relaxed text-primary-foreground shadow-soft md:max-w-[min(40%,32rem)]">
+                        {m.content}
+                      </div>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key={m.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex justify-start gap-3"
+                    >
+                      <LogoMark className="mt-1 h-8 w-8 shrink-0 rounded-lg" />
+                      <div className="min-w-0 max-w-[min(52%,36rem)] md:max-w-[min(48%,40rem)]">
+                        {m.structured?.kind === "clarification" ? (
+                          <div className="rounded-2xl rounded-tl-md border border-accent/25 bg-accent/[0.06] px-4 py-3">
+                            <p className="text-[15px] leading-relaxed">{m.content}</p>
+                          </div>
+                        ) : (
+                          <div className="rounded-2xl rounded-tl-md border border-border bg-surface px-4 py-3.5 shadow-soft">
+                            <div className="ata-prose">
+                              <Markdown text={m.content} />
+                            </div>
+                            {m.citations && m.citations.length > 0 && (
+                              <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border/60 pt-3">
+                                {m.citations.slice(0, 6).map((c, i) => (
+                                  <SourceChip key={`${c.source_url}-${i}`} citation={c} index={i} />
+                                ))}
+                              </div>
+                            )}
+                            {typeof m.structured?.details === "string" && m.structured.details.trim() && (
+                              <AnswerDetails details={m.structured.details} />
+                            )}
+                          </div>
+                        )}
+                        <div className="mt-1.5 flex gap-1">
+                          <button
+                            type="button"
+                            onClick={() => speakMessage(m)}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-foreground"
+                          >
+                            {speakingId === m.id ? (
+                              <Square className="h-3 w-3 fill-current" />
+                            ) : (
+                              <Volume2 className="h-3.5 w-3.5" />
+                            )}
+                            {speakingId === m.id ? "Stop" : "Listen"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void navigator.clipboard?.writeText(m.content)}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-foreground"
+                          >
+                            <Copy className="h-3.5 w-3.5" /> Copy
+                          </button>
+                        </div>
+                      </div>
+                    </motion.div>
+                  ),
+                )}
+                {loading && <ThinkingSteps />}
+              </div>
+            </div>
+
+            {/* Floating 3D mic — center of chat */}
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+              <div className="pointer-events-auto flex flex-col items-center">
+                <VoiceOrb
+                  recording={recording}
+                  speaking={speaking}
+                  loading={loading}
+                  focused={voiceFocused}
+                  onClick={onOrbClick}
+                  size={112}
+                />
+                <AnimatePresence>
+                  {recording && voice.transcript && (
+                    <motion.p
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      className="mt-2 max-w-xs rounded-xl bg-surface/90 px-3 py-2 text-center text-sm italic text-foreground shadow-elevated backdrop-blur-sm"
+                    >
+                      “{voice.transcript}”
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+                {(error || voice.error) && (
+                  <p className="mt-2 max-w-xs text-center text-xs text-danger">{error || voice.error}</p>
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </div>
+
+      <AnimatePresence>
+        {chatMode && (
+          <motion.div
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 24, opacity: 0 }}
+            className={cn(
+              "relative z-30 shrink-0 border-t border-border bg-background/90 px-4 py-3 backdrop-blur-sm transition-all duration-500 md:px-6",
+              voiceFocused && "pointer-events-none blur-[2px] opacity-40",
+            )}
+          >
+            <form
+              onSubmit={onSubmit}
+              className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-border bg-surface p-2 shadow-elevated"
+            >
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={onKeyDown}
+                autoFocus
+                placeholder="Type your situation in any language…"
+                className="max-h-36 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] outline-none placeholder:text-muted/70"
+              />
+              <button
+                type="submit"
+                disabled={loading || !input.trim()}
+                className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-30"
+              >
+                <ArrowUp className="h-4 w-4" strokeWidth={2.5} />
+              </button>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

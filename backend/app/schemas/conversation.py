@@ -11,6 +11,7 @@ class ConversationCreate(BaseModel):
     mode: ConversationMode
     title: Optional[str] = None
     language: str = "en"
+    case_id: Optional[UUID] = None
 
 
 class ConversationOut(BaseModel):
@@ -19,6 +20,7 @@ class ConversationOut(BaseModel):
     title: str
     language: str
     jurisdiction: Optional[str] = None
+    case_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 

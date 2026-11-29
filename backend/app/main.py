@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import auth, conversations, learning, legal, meta, research, speech, voice, ws
+from app.api import auth, cases, conversations, intelligence, learning, legal, matter, meta, research, speech, voice, workspace, ws
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.core.redis import close_redis
@@ -45,6 +45,10 @@ app.include_router(conversations.router, prefix="/api")
 app.include_router(legal.router, prefix="/api")
 app.include_router(learning.router, prefix="/api")
 app.include_router(research.router, prefix="/api")
+app.include_router(cases.router, prefix="/api")
+app.include_router(matter.router, prefix="/api")
+app.include_router(intelligence.router, prefix="/api")
+app.include_router(workspace.router, prefix="/api")
 app.include_router(voice.router, prefix="/api")
 app.include_router(speech.router, prefix="/api")
 app.include_router(ws.router)

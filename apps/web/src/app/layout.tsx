@@ -18,8 +18,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FAF8F7" },
-    { media: "(prefers-color-scheme: dark)", color: "#090808" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F7F6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0E0E0E" },
   ],
 };
 
@@ -34,7 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         style={
           {
             "--font-display": '"Space Grotesk", "Segoe UI", sans-serif',
-            "--font-body": "var(--font-geist-sans), 'Segoe UI', sans-serif",
+            "--font-body": '"Space Grotesk", "Segoe UI", sans-serif',
             "--font-mono": "var(--font-geist-mono), ui-monospace, monospace",
           } as React.CSSProperties
         }

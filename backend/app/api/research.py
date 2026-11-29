@@ -10,7 +10,9 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
 from app.models.research import ResearchNote, UploadedDocument
-from app.services.document_analysis import analyze_pdf_bytes, extract_pdf_text
+from app.services.crypto_at_rest import decrypt_text, encrypt_bytes, encrypt_text
+from app.services.document_analysis import analyze_upload
+from app.services.multi_format import is_supported_multi, normalize_upload_type
 
 router = APIRouter(prefix="/research", tags=["research"])
 
@@ -67,8 +69,12 @@ async def upload_document(
     file: UploadFile = File(...),
 ) -> dict:
     settings = get_settings()
-    if file.content_type not in ("application/pdf", "application/x-pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF uploads are supported")
+    content_type = normalize_upload_type(file.filename, file.content_type)
+    if not is_supported_multi(content_type):
+        raise HTTPException(
+            status_code=400,
+            detail="Supported: PDF, images, DOCX, PPTX, XLSX, CSV, EML, TXT.",
+        )
     data = await file.read()
     max_bytes = settings.max_upload_mb * 1024 * 1024
     if len(data) > max_bytes:
@@ -77,29 +83,33 @@ async def upload_document(
     upload_root = Path(settings.upload_dir)
     upload_root.mkdir(parents=True, exist_ok=True)
     doc_id = uuid.uuid4()
-    safe_name = f"{doc_id}_{os.path.basename(file.filename or 'document.pdf')}"
+    safe_name = f"{doc_id}_{os.path.basename(file.filename or 'document')}"
     path = upload_root / safe_name
-    path.write_bytes(data)
+    path.write_bytes(encrypt_bytes(data))
 
-    text = extract_pdf_text(data)
-    analysis = await analyze_pdf_bytes(text)
+    extracted, analysis = await analyze_upload(
+        data, content_type=content_type, filename=file.filename or safe_name
+    )
     doc = UploadedDocument(
         id=doc_id,
         user_id=user.id,
-        filename=file.filename or "document.pdf",
-        content_type=file.content_type or "application/pdf",
+        filename=file.filename or safe_name,
+        content_type=content_type,
         storage_path=str(path),
-        extracted_text=text[:50000] if text else None,
+        extracted_text=encrypt_text(extracted) if extracted else None,
         analysis=analysis,
     )
     db.add(doc)
     await db.flush()
+    preview = None
+    if extracted:
+        preview = extracted[:500] + ("…" if len(extracted) > 500 else "")
     return {
         "id": doc.id,
         "filename": doc.filename,
         "content_type": doc.content_type,
         "analysis": doc.analysis,
-        "extracted_preview": (text[:500] + "…") if text and len(text) > 500 else text,
+        "extracted_preview": preview,
     }
 
 
@@ -114,8 +124,12 @@ async def list_uploads(user: CurrentUser, db: DbSession) -> list[dict]:
     out = []
     for d in docs:
         preview = None
-        if d.extracted_text:
-            preview = d.extracted_text[:500] + ("…" if len(d.extracted_text) > 500 else "")
+        try:
+            plain = decrypt_text(d.extracted_text) if d.extracted_text else None
+        except ValueError:
+            plain = None
+        if plain:
+            preview = plain[:500] + ("…" if len(plain) > 500 else "")
         out.append(
             {
                 "id": d.id,

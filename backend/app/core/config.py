@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import List
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -51,6 +51,13 @@ class Settings(BaseSettings):
 
     upload_dir: str = "./uploads"
     max_upload_mb: int = 20
+
+    # Trust / residency (India-first). Set DATA_ENCRYPTION_KEY or ATA_DATA_ENCRYPTION_KEY.
+    data_residency_region: str = Field(default="IN", validation_alias="DATA_RESIDENCY_REGION")
+    data_encryption_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("DATA_ENCRYPTION_KEY", "ATA_DATA_ENCRYPTION_KEY"),
+    )  # Fernet key or passphrase
 
     rate_limit_per_minute: int = 60
 

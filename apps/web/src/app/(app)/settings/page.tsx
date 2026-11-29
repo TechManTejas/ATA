@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Globe2, Loader2, LogOut, Mic, Palette, ShieldAlert, Volume2 } from "lucide-react";
+import { Check, Globe2, Loader2, LogOut, Mic, Palette, Shield, ShieldAlert, Volume2 } from "lucide-react";
 import { SUPPORTED_LANGUAGES } from "@ata/shared-types";
 import { api, clearTokens } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -76,18 +76,38 @@ export default function SettingsPage() {
   const confirm = useConfirm();
   const [language, setLanguage] = useState(user?.preferred_language || "en");
   const [voiceConsent, setVoiceConsent] = useState(!!user?.voice_consent);
+  const [trainingConsent, setTrainingConsent] = useState(!!user?.training_consent);
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [trust, setTrust] = useState<{
+    data_region: string;
+    encryption_at_rest: boolean;
+    note: string;
+  } | null>(null);
 
   useEffect(() => setAutoSpeak(getAutoSpeak()), []);
+  useEffect(() => {
+    void api.getTrustStatus().then(setTrust).catch(() => setTrust(null));
+  }, []);
+  useEffect(() => {
+    setTrainingConsent(!!user?.training_consent);
+    setVoiceConsent(!!user?.voice_consent);
+  }, [user?.training_consent, user?.voice_consent]);
 
-  const dirty = language !== (user?.preferred_language || "en") || voiceConsent !== !!user?.voice_consent;
+  const dirty =
+    language !== (user?.preferred_language || "en") ||
+    voiceConsent !== !!user?.voice_consent ||
+    trainingConsent !== !!user?.training_consent;
 
   async function save() {
     setSaving(true);
     try {
-      await api.updateMe({ preferred_language: language, voice_consent: voiceConsent });
+      await api.updateMe({
+        preferred_language: language,
+        voice_consent: voiceConsent,
+        training_consent: trainingConsent,
+      });
       await refreshUser();
       setSaved(true);
       setTimeout(() => setSaved(false), 1800);
@@ -117,7 +137,7 @@ export default function SettingsPage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-2xl px-5 py-8 md:px-8 md:py-12">
+      <div className="w-full px-5 py-8 md:px-8 md:py-12">
         <h1 className="font-display text-3xl font-semibold tracking-tight md:text-4xl">Settings</h1>
         <p className="mt-1.5 text-sm text-muted">Signed in as {user?.email}</p>
 
@@ -148,6 +168,37 @@ export default function SettingsPage() {
                 hint="Saved on this device. Tap the orb any time to stop speech."
               />
               <Toggle on={voiceConsent} onChange={setVoiceConsent} label="Microphone consent" hint="Allow voice input for conversations." />
+            </div>
+          </Section>
+
+          <Section
+            icon={Shield}
+            title="Privacy & trust"
+            description="India data residency, encryption at rest, and training controls."
+          >
+            <div className="space-y-2.5">
+              <div className="rounded-2xl border border-border bg-surface-2/50 px-4 py-3 text-sm">
+                <p>
+                  Data region:{" "}
+                  <span className="font-semibold">{trust?.data_region || "IN"}</span>
+                </p>
+                <p className="mt-1">
+                  Encryption at rest:{" "}
+                  <span className="font-semibold">
+                    {trust?.encryption_at_rest ? "enabled" : "set DATA_ENCRYPTION_KEY to enable"}
+                  </span>
+                </p>
+                <p className="mt-2 text-xs text-muted">
+                  {trust?.note ||
+                    "Client data stays in India by default. Exports require human-in-loop review."}
+                </p>
+              </div>
+              <Toggle
+                on={trainingConsent}
+                onChange={setTrainingConsent}
+                label="Allow provider training on my prompts"
+                hint="Off by default. When off, A.T.A. marks requests as no-train / privileged."
+              />
             </div>
           </Section>
 

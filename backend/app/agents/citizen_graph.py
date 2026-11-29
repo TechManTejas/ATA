@@ -505,6 +505,7 @@ async def run_citizen_pipeline(
     prior_missing_field: str | None = None,
     clarification_attempts: int = 0,
     prior_answer: dict[str, Any] | None = None,
+    case_context: dict[str, Any] | None = None,
 ) -> CitizenState:
     history = "\n".join(prior_user_texts or [])
     combined = f"{history}\n{user_text}".strip()
@@ -547,10 +548,19 @@ async def run_citizen_pipeline(
         hist_facts = extract_facts(combined)
         if hist_facts.get("state"):
             merged_facts["state"] = hist_facts["state"]
+    if case_context and case_context.get("jurisdiction") and "state" not in merged_facts:
+        # Case jurisdiction often looks like "Maharashtra" / "Delhi"
+        merged_facts["state"] = case_context["jurisdiction"]
     merged_facts["raw"] = combined
     state["facts"] = merged_facts
-    state["jurisdiction"] = identify_jurisdiction(merged_facts)
-    state["missing_fields"] = missing_information(state["intent"], merged_facts)
+    state["jurisdiction"] = identify_jurisdiction(merged_facts) or (
+        case_context.get("jurisdiction") if case_context else None
+    )
+    # When discussing an existing case with uploads, skip state clarification
+    if case_context and case_context.get("document_count", 0) > 0:
+        state["missing_fields"] = []
+    else:
+        state["missing_fields"] = missing_information(state["intent"], merged_facts)
 
     lang_instruction = (
         f"CRITICAL LANGUAGE RULE: Reply ONLY in {lang_name} "
@@ -628,6 +638,25 @@ async def run_citizen_pipeline(
             limit=5,
         )
 
+    def _case_block() -> str:
+        if not case_context:
+            return ""
+        from app.services.case_context import format_case_prompt_block
+
+        return format_case_prompt_block(case_context) + "\n\n"
+
+    def _india_aid_block(jurisdiction: str | None) -> str:
+        from app.services.india_portals import legal_aid_bundle, portals_for
+
+        aid = legal_aid_bundle(jurisdiction)
+        portals = portals_for(jurisdiction)[:8]
+        portal_lines = "; ".join(f"{p['name']} ({p['url']})" for p in portals)
+        return (
+            f"Official portals to prefer: {portal_lines}\n"
+            f"Legal aid pathway: {aid['title']} — steps: {'; '.join(aid['steps'][:2])} "
+            f"Cite: {', '.join(aid['citations'])}.\n"
+        )
+
     answer_messages = [
         {
             "role": "system",
@@ -661,15 +690,19 @@ async def run_citizen_pipeline(
         {
             "role": "user",
             "content": (
-                f"Reply language required: {reply_lang} ({lang_name})\n"
+                _case_block()
+                + f"Reply language required: {reply_lang} ({lang_name})\n"
                 f"Intent: {state['intent']}\n"
                 f"Facts: { {k: v for k, v in merged_facts.items() if k != 'raw'} }\n"
                 f"Jurisdiction: {state['jurisdiction']}\n"
                 f"Local corpus hits (may be incomplete): {corpus_sources}\n"
+                f"{_india_aid_block(state.get('jurisdiction'))}"
                 f"User's latest message: {user_text}\n"
                 f"Full conversation:\n{combined}\n\n"
                 "Search the live web for current official Indian legal resources for this situation, "
                 "then answer using the required structure. "
+                "Every legal claim in The law bullets must end with a real citation. "
+                "When free legal aid is relevant, mention DLSA/NALSA with a portal link. "
                 f"Write the entire answer in {lang_name} only."
             ),
         },
@@ -722,21 +755,28 @@ async def run_citizen_pipeline(
     return state
 
 
-SECTION_MAP = (
-    "Verified new↔old mapping (use exactly; never pair a new section with a different old one): "
-    "BNSS↔CrPC: S. 35↔S. 41 (arrest without warrant; 35(3)↔41A notice), S. 36↔S. 41B (arrest memo), "
-    "S. 38↔S. 41D (lawyer during interrogation), S. 43(5)↔S. 46(4) (women not arrested after sunset), "
-    "S. 47↔S. 50 (grounds of arrest), S. 48↔S. 50A (inform relative), S. 58↔S. 57 (24-hour production), "
-    "S. 173↔S. 154 (FIR; 173(1) allows e-FIR and Zero FIR), S. 173(4)↔S. 154(3) (complaint to SP when FIR refused), "
-    "S. 175(3)↔S. 156(3) (Magistrate orders investigation/FIR), S. 180↔S. 161, S. 183↔S. 164, S. 187↔S. 167 (remand), "
-    "S. 193↔S. 173 (charge-sheet), S. 223↔S. 200 (complaint case before Magistrate), "
-    "S. 478↔S. 436, S. 480↔S. 437, S. 482↔S. 438 (anticipatory bail), S. 483↔S. 439, S. 528↔S. 482 (High Court inherent powers). "
-    "BNS↔IPC: S. 199↔S. 166A (public servant refusing to record FIR), S. 103↔S. 302, S. 115↔S. 323, "
-    "S. 303↔S. 379 (theft), S. 308↔S. 384 (extortion), S. 316↔S. 406, S. 318↔S. 420 (cheating), "
-    "S. 351↔S. 506, S. 356↔S. 499/500, S. 85↔S. 498A. BSA↔Evidence Act: S. 63↔S. 65B. "
-    "Landmark: Lalita Kumari v. Govt. of U.P., (2014) 2 SCC 1 — FIR registration is mandatory for cognizable offences; "
-    "D.K. Basu v. State of W.B., (1997) 1 SCC 416 — arrest safeguards. "
-)
+def _build_section_map() -> str:
+    try:
+        from app.services.statute_map import _json_entries
+
+        pairs = [f"{e.get('new_ref')}↔{e.get('old_ref')}" for e in _json_entries()]
+        body = "; ".join(pairs) if pairs else ""
+    except Exception:
+        body = ""
+    if not body:
+        body = (
+            "BNSS↔CrPC: S. 173↔S. 154; S. 175(3)↔S. 156(3); S. 482↔S. 438; "
+            "BNS↔IPC: S. 103↔S. 302; S. 318↔S. 420; BSA↔Evidence Act: S. 63↔S. 65B"
+        )
+    return (
+        "Verified new↔old mapping (use exactly; never pair a new section with a different old one): "
+        f"{body}. "
+        "Landmark: Lalita Kumari v. Govt. of U.P., (2014) 2 SCC 1 — FIR registration is mandatory for cognizable offences; "
+        "D.K. Basu v. State of W.B., (1997) 1 SCC 416 — arrest safeguards. "
+    )
+
+
+SECTION_MAP = _build_section_map()
 
 
 async def _translate_previous_answer(

@@ -30,38 +30,51 @@ def lang_label(code: str) -> str:
     return LANG_NAMES.get((code or "en")[:2], code or "English")
 
 
+def _message_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "text":
+                parts.append(str(part.get("text") or ""))
+            elif isinstance(part, str):
+                parts.append(part)
+        return "\n".join(parts)
+    return str(content or "")
+
+
 class StubLLMProvider:
     """Deterministic provider used when no API keys are configured."""
 
-    async def complete(self, messages: list[dict[str, str]], **kwargs: Any) -> str:
+    async def complete(self, messages: list[dict[str, Any]], **kwargs: Any) -> str:
         mode = kwargs.get("mode", "citizen")
         if mode == "clarify":
             return self._clarify(kwargs.get("structured_context") or {})
         if mode == "translate":
-            return next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+            return _message_text(next((m["content"] for m in reversed(messages) if m["role"] == "user"), ""))
         if mode == "student":
-            user_text = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+            user_text = _message_text(next((m["content"] for m in reversed(messages) if m["role"] == "user"), ""))
             return self._student(user_text)
         if mode == "professional":
-            user_text = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+            user_text = _message_text(next((m["content"] for m in reversed(messages) if m["role"] == "user"), ""))
             return self._professional(user_text)
         return self._citizen(kwargs.get("structured_context") or {})
 
     async def complete_grounded(
-        self, messages: list[dict[str, str]], **kwargs: Any
+        self, messages: list[dict[str, Any]], **kwargs: Any
     ) -> tuple[str, list[dict[str, Any]]]:
         text = await self.complete(messages, **kwargs)
         ctx = kwargs.get("structured_context") or {}
         return text, list(ctx.get("sources") or [])
 
-    async def stream(self, messages: list[dict[str, str]], **kwargs: Any) -> AsyncIterator[str]:
+    async def stream(self, messages: list[dict[str, Any]], **kwargs: Any) -> AsyncIterator[str]:
         text = await self.complete(messages, **kwargs)
         step = max(20, len(text) // 12)
         for i in range(0, len(text), step):
             yield text[i : i + step]
 
     def _clarify(self, ctx: dict) -> str:
-        # Fallback only — real AI path uses LiteLLM
         from app.agents.citizen_graph import clarification_question
 
         field = (ctx.get("missing_fields") or ["state"])[0]
@@ -122,6 +135,17 @@ class StubLLMProvider:
         )
 
     def _professional(self, user_text: str) -> str:
+        if "Return ONLY valid JSON" in user_text or "Document text:" in user_text or "uploaded image" in user_text.lower():
+            return (
+                '{"summary":"Stub analysis of the uploaded case material. Configure an LLM key for live OCR and citations.",'
+                '"document_type":"evidence",'
+                '"key_facts":["Uploaded file received for case research"],'
+                '"provisions":[{"ref":"S. 173(4), BNSS 2023 (old S. 154(3) CrPC)","why":"Escalate if police refuse FIR","confidence":"low"}],'
+                '"articles":[{"ref":"Art. 21, Constitution of India","why":"Fair procedure and access to justice","confidence":"medium"}],'
+                '"next_steps":["Verify facts against the original file","Discuss next steps in Talk with this case selected"],'
+                '"risks":["Stub provider — citations must be verified"],'
+                '"extracted_text":' + json.dumps(user_text[:1500]) + "}"
+            )
         return (
             f"**Research brief:** {user_text[:200]}\n\n"
             "Verify statutes on India Code and judgments on SCI / High Court portals.\n\n"
@@ -174,11 +198,21 @@ class LiteLLMProvider:
 
         model = self._model()
         web_search = bool(kwargs.get("web_search", False)) and self.settings.llm_web_search
+        # Privilege / no-training: default deny. Only allow provider logging when user opted in.
+        allow_train = bool(kwargs.get("training_consent", False))
         call_kwargs: dict[str, Any] = {
             "model": model,
             "messages": messages,
             "temperature": kwargs.get("temperature", 0.2),
         }
+        if not allow_train:
+            # Best-effort provider hints — never send client data to training sinks from our side.
+            call_kwargs["metadata"] = {
+                "ata_no_train": True,
+                "ata_privilege": True,
+                "ata_data_region": get_settings().data_residency_region or "IN",
+            }
+            logger.info("llm_no_train", model=model, training_consent=False)
         if web_search and self._uses_gemini():
             # Gemini Google Search grounding (live web)
             call_kwargs["tools"] = [{"googleSearch": {}}]

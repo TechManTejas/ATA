@@ -45,6 +45,9 @@ services:
       JWT_SECRET: dev-docker-jwt-secret-change-me
       CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
       UPLOAD_DIR: /app/uploads
+      DATA_RESIDENCY_REGION: IN
+      # Dev passphrase → Fernet key derived at runtime (set a real key in production)
+      ATA_DATA_ENCRYPTION_KEY: ata-dev-india-encryption-passphrase
       LITELLM_LOCAL_MODEL_COST_MAP: "True"
     ports:
       - "8000:8000"

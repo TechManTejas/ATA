@@ -5,6 +5,7 @@ from sqlalchemy import select
 from app.agents.citizen_graph import run_citizen_pipeline
 from app.models.conversation import Conversation, ConversationMode, Message, MessageRole
 from app.models.user import User
+from app.services.case_context import format_case_prompt_block, load_case_context
 from app.services.llm import get_llm
 
 
@@ -14,6 +15,8 @@ async def run_assistant_turn(
     user_message: Message,
     user: User,
 ) -> Message:
+    case_ctx = await load_case_context(db, user.id, conversation.case_id)
+
     if conversation.mode == ConversationMode.citizen:
         history = (
             await db.execute(
@@ -62,6 +65,7 @@ async def run_assistant_turn(
                 if prior_assistant is not None and prior_struct.get("kind") == "legal_answer"
                 else None
             ),
+            case_context=case_ctx,
         )
         if result.get("jurisdiction"):
             conversation.jurisdiction = result["jurisdiction"]
@@ -113,6 +117,8 @@ async def run_assistant_turn(
             "sources from AI analysis. Never invent case citations or URLs."
         ),
     }.get(conversation.mode, "You are A.T.A.")
+    if case_ctx:
+        system = f"{system}\n\n{format_case_prompt_block(case_ctx)}"
 
     content = await llm.complete(
         [
@@ -120,12 +126,13 @@ async def run_assistant_turn(
             {"role": "user", "content": user_message.content},
         ],
         mode=mode,
+        training_consent=bool(getattr(user, "training_consent", False)),
     )
     return Message(
         conversation_id=conversation.id,
         role=MessageRole.assistant,
         content=content,
         language=conversation.language,
-        structured={"kind": f"{mode}_answer"},
+        structured={"kind": f"{mode}_answer", "case_id": case_ctx.get("case_id") if case_ctx else None},
         citations=[],
     )

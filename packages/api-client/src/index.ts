@@ -1,8 +1,14 @@
 import type {
+  Case,
+  CaseDetail,
+  CaseDocument,
+  CaseFolder,
   Conversation,
   ConversationDetail,
   ConversationMode,
+  DraftTemplate,
   Message,
+  PlaybookSummary,
   TokenResponse,
   User,
 } from "@ata/shared-types";
@@ -18,7 +24,8 @@ export class AtaApiClient {
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
-    if (!headers.has("Content-Type") && init.body) {
+    const isForm = typeof FormData !== "undefined" && init.body instanceof FormData;
+    if (!headers.has("Content-Type") && init.body && !isForm) {
       headers.set("Content-Type", "application/json");
     }
     const token = this.opts.getAccessToken?.();
@@ -28,7 +35,8 @@ export class AtaApiClient {
     if (res.status === 401) this.opts.onUnauthorized?.();
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
-      throw new Error(err.detail || "Request failed");
+      const detail = err.detail;
+      throw new Error(typeof detail === "string" ? detail : detail ? JSON.stringify(detail) : "Request failed");
     }
     if (res.status === 204) return undefined as T;
     return res.json() as Promise<T>;
@@ -66,7 +74,12 @@ export class AtaApiClient {
     return this.request<User>("/api/auth/me");
   }
 
-  updateMe(body: Partial<User> & { preferred_language?: string; onboarding_completed?: boolean; voice_consent?: boolean }) {
+  updateMe(body: Partial<User> & {
+    preferred_language?: string;
+    onboarding_completed?: boolean;
+    voice_consent?: boolean;
+    training_consent?: boolean;
+  }) {
     return this.request<User>("/api/auth/me", { method: "PATCH", body: JSON.stringify(body) });
   }
 
@@ -75,11 +88,163 @@ export class AtaApiClient {
     return this.request<{ items: Conversation[]; total: number }>(`/api/conversations${q}`);
   }
 
-  createConversation(mode: ConversationMode, language?: string, title?: string) {
+  createConversation(mode: ConversationMode, language?: string, title?: string, caseId?: string) {
     return this.request<Conversation>("/api/conversations", {
       method: "POST",
-      body: JSON.stringify({ mode, language, title }),
+      body: JSON.stringify({ mode, language, title, case_id: caseId }),
     });
+  }
+
+  listCases() {
+    return this.request<Case[]>("/api/cases");
+  }
+
+  createCase(body: { title: string; jurisdiction?: string; summary?: string }) {
+    return this.request<Case>("/api/cases", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  getCase(id: string) {
+    return this.request<CaseDetail>(`/api/cases/${id}`);
+  }
+
+  updateCase(id: string, body: Partial<{ title: string; jurisdiction: string; summary: string; status: string }>) {
+    return this.request<Case>(`/api/cases/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+  }
+
+  deleteCase(id: string) {
+    return this.request<void>(`/api/cases/${id}`, { method: "DELETE" });
+  }
+
+  uploadCaseDocument(
+    caseId: string,
+    file: File | Blob,
+    docKind = "evidence",
+    filename?: string,
+    opts?: { folderId?: string; replaceDocumentId?: string },
+  ) {
+    const form = new FormData();
+    form.append("file", file, filename || (file instanceof File ? file.name : "upload"));
+    form.append("doc_kind", docKind);
+    if (opts?.folderId) form.append("folder_id", opts.folderId);
+    if (opts?.replaceDocumentId) form.append("replace_document_id", opts.replaceDocumentId);
+    return this.request<CaseDocument>(`/api/cases/${caseId}/documents`, {
+      method: "POST",
+      body: form,
+    });
+  }
+
+  createCaseFolder(caseId: string, name: string, parentId?: string) {
+    return this.request<CaseFolder>(`/api/cases/${caseId}/folders`, {
+      method: "POST",
+      body: JSON.stringify({ name, parent_id: parentId }),
+    });
+  }
+
+  deepResearch(query: string, jurisdiction?: string) {
+    return this.request<Record<string, unknown>>("/api/intelligence/research", {
+      method: "POST",
+      body: JSON.stringify({ query, jurisdiction, include_web: true }),
+    });
+  }
+
+  findPrecedents(facts: string, issue?: string, jurisdiction?: string) {
+    return this.request<Record<string, unknown>>("/api/intelligence/precedents", {
+      method: "POST",
+      body: JSON.stringify({ facts, issue, jurisdiction }),
+    });
+  }
+
+  treatmentCheck(citation: string, proposition?: string) {
+    return this.request<Record<string, unknown>>("/api/intelligence/treatment", {
+      method: "POST",
+      body: JSON.stringify({ citation, proposition }),
+    });
+  }
+
+  listPlaybooks() {
+    return this.request<PlaybookSummary[]>("/api/intelligence/playbooks");
+  }
+
+  getPlaybook(id: string) {
+    return this.request<Record<string, unknown>>(`/api/intelligence/playbooks/${id}`);
+  }
+
+  listDraftTemplates() {
+    return this.request<DraftTemplate[]>("/api/intelligence/draft-templates");
+  }
+
+  draftDocument(body: {
+    template_id: string;
+    facts: string;
+    jurisdiction?: string;
+    parties?: Record<string, string>;
+    language?: string;
+    extra_instructions?: string;
+    case_id?: string;
+  }) {
+    return this.request<Record<string, unknown>>("/api/intelligence/draft", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  contractReview(body: { text?: string; document_id?: string; case_id?: string; focus?: string }) {
+    return this.request<Record<string, unknown>>("/api/intelligence/contract-review", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  extractClauses(body: { text?: string; document_id?: string; case_id?: string }) {
+    return this.request<Record<string, unknown>>("/api/intelligence/clauses/extract", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  compareDocuments(documentIdA: string, documentIdB: string, caseId?: string) {
+    return this.request<Record<string, unknown>>("/api/intelligence/clauses/compare", {
+      method: "POST",
+      body: JSON.stringify({ document_id_a: documentIdA, document_id_b: documentIdB, case_id: caseId }),
+    });
+  }
+
+  extractChronology(body: { text?: string; document_id?: string; case_id?: string }) {
+    return this.request<Record<string, unknown>>("/api/intelligence/chronology", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  diligenceAsk(caseId: string, question: string) {
+    return this.request<Record<string, unknown>>("/api/intelligence/diligence", {
+      method: "POST",
+      body: JSON.stringify({ case_id: caseId, question }),
+    });
+  }
+
+  runPlaybook(playbookId: string, caseId: string) {
+    return this.request<Record<string, unknown>>(`/api/intelligence/playbooks/${playbookId}/run`, {
+      method: "POST",
+      body: JSON.stringify({ case_id: caseId }),
+    });
+  }
+
+  deleteCaseDocument(caseId: string, documentId: string) {
+    return this.request<void>(`/api/cases/${caseId}/documents/${documentId}`, { method: "DELETE" });
+  }
+
+  talkAboutCase(caseId: string) {
+    return this.request<{ conversation_id: string; case_id: string; title: string }>(
+      `/api/cases/${caseId}/talk`,
+      { method: "POST" },
+    );
   }
 
   getConversation(id: string) {
@@ -151,6 +316,412 @@ export class AtaApiClient {
     return this.request<unknown>(`/api/voice/sessions/${sessionId}/confirm`, {
       method: "POST",
       body: JSON.stringify({ confirmed_transcript }),
+    });
+  }
+
+  listSavedPrompts() {
+    return this.request<
+      Array<{
+        id: string;
+        title: string;
+        body: string;
+        category: string;
+        language: string;
+        is_shared_firm: boolean;
+        created_at: string;
+        updated_at: string;
+      }>
+    >("/api/workspace/prompts");
+  }
+
+  createSavedPrompt(body: {
+    title: string;
+    body: string;
+    category?: string;
+    language?: string;
+    is_shared_firm?: boolean;
+  }) {
+    return this.request("/api/workspace/prompts", { method: "POST", body: JSON.stringify(body) });
+  }
+
+  deleteSavedPrompt(id: string) {
+    return this.request<void>(`/api/workspace/prompts/${id}`, { method: "DELETE" });
+  }
+
+  analyseMeeting(body: { transcript: string; title?: string; case_id?: string; language?: string }) {
+    return this.request<Record<string, unknown>>("/api/workspace/meetings", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  verifyCitations(answer: string, sources: unknown[] = []) {
+    return this.request<Record<string, unknown>>("/api/workspace/citations/verify", {
+      method: "POST",
+      body: JSON.stringify({ answer, sources }),
+    });
+  }
+
+  citationGuard(answer: string, sources: unknown[] = []) {
+    return this.request<Record<string, unknown>>("/api/workspace/citations/guard", {
+      method: "POST",
+      body: JSON.stringify({ answer, sources }),
+    });
+  }
+
+  getTrustStatus() {
+    return this.request<{
+      data_region: string;
+      encryption_at_rest: boolean;
+      default_training_consent: boolean;
+      human_in_loop_exports: boolean;
+      note: string;
+    }>("/trust");
+  }
+
+  // Matter workspace
+  getMatterWorkspace(caseId: string) {
+    return this.request<Record<string, unknown>>(`/api/cases/${caseId}/workspace`);
+  }
+
+  updateCaseStrategy(caseId: string, body: { strategy?: string; summary?: string }) {
+    return this.request(`/api/cases/${caseId}/strategy`, { method: "PATCH", body: JSON.stringify(body) });
+  }
+
+  listParties(caseId: string) {
+    return this.request(`/api/cases/${caseId}/parties`);
+  }
+
+  createParty(caseId: string, body: { name: string; role?: string; notes?: string }) {
+    return this.request(`/api/cases/${caseId}/parties`, { method: "POST", body: JSON.stringify(body) });
+  }
+
+  deleteParty(caseId: string, partyId: string) {
+    return this.request<void>(`/api/cases/${caseId}/parties/${partyId}`, { method: "DELETE" });
+  }
+
+  listIssues(caseId: string) {
+    return this.request(`/api/cases/${caseId}/issues`);
+  }
+
+  createIssue(caseId: string, body: { title: string; status?: string; priority?: string }) {
+    return this.request(`/api/cases/${caseId}/issues`, { method: "POST", body: JSON.stringify(body) });
+  }
+
+  briefIssue(caseId: string, issueId: string) {
+    return this.request(`/api/cases/${caseId}/issues/${issueId}/brief`, { method: "POST" });
+  }
+
+  deleteIssue(caseId: string, issueId: string) {
+    return this.request<void>(`/api/cases/${caseId}/issues/${issueId}`, { method: "DELETE" });
+  }
+
+  listTimeline(caseId: string) {
+    return this.request(`/api/cases/${caseId}/timeline`);
+  }
+
+  createTimelineEvent(
+    caseId: string,
+    body: { title: string; event_date?: string; description?: string; source_document_id?: string; exhibit_id?: string },
+  ) {
+    return this.request(`/api/cases/${caseId}/timeline`, { method: "POST", body: JSON.stringify(body) });
+  }
+
+  deleteTimelineEvent(caseId: string, eventId: string) {
+    return this.request<void>(`/api/cases/${caseId}/timeline/${eventId}`, { method: "DELETE" });
+  }
+
+  listExhibits(caseId: string) {
+    return this.request(`/api/cases/${caseId}/exhibits`);
+  }
+
+  createExhibit(
+    caseId: string,
+    body: {
+      exhibit_no: string;
+      label: string;
+      document_id?: string;
+      event_date?: string;
+      notes?: string;
+      binder_order?: number;
+    },
+  ) {
+    return this.request(`/api/cases/${caseId}/exhibits`, { method: "POST", body: JSON.stringify(body) });
+  }
+
+  exhibitFromDocument(caseId: string, body: { document_id: string; exhibit_no?: string; label?: string; notes?: string }) {
+    return this.request(`/api/cases/${caseId}/exhibits/from-document`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  deleteExhibit(caseId: string, exhibitId: string) {
+    return this.request<void>(`/api/cases/${caseId}/exhibits/${exhibitId}`, { method: "DELETE" });
+  }
+
+  listShares(caseId: string) {
+    return this.request(`/api/cases/${caseId}/shares`);
+  }
+
+  createShare(caseId: string, body: { email: string; role?: string; folder_id?: string }) {
+    return this.request(`/api/cases/${caseId}/shares`, { method: "POST", body: JSON.stringify(body) });
+  }
+
+  deleteShare(caseId: string, shareId: string) {
+    return this.request<void>(`/api/cases/${caseId}/shares/${shareId}`, { method: "DELETE" });
+  }
+
+  askMatter(caseId: string, question: string, language = "en") {
+    return this.request<Record<string, unknown>>(`/api/cases/${caseId}/ask`, {
+      method: "POST",
+      body: JSON.stringify({ question, language }),
+    });
+  }
+
+  listWorkProducts(caseId: string) {
+    return this.request<
+      Array<{
+        id: string;
+        title: string;
+        kind: string;
+        body_html: string;
+        body_markdown: string;
+        version: number;
+        parent_id?: string | null;
+        created_at: string;
+        updated_at: string;
+      }>
+    >(`/api/cases/${caseId}/work-products`);
+  }
+
+  saveWorkProduct(
+    caseId: string,
+    body: {
+      title: string;
+      kind?: string;
+      body_html?: string;
+      body_markdown?: string;
+      new_version?: boolean;
+    },
+  ) {
+    return this.request<{
+      id: string;
+      title: string;
+      kind: string;
+      body_html: string;
+      body_markdown: string;
+      version: number;
+      parent_id?: string | null;
+      created_at: string;
+      updated_at: string;
+    }>(`/api/cases/${caseId}/work-products`, {
+      method: "POST",
+      body: JSON.stringify({
+        title: body.title,
+        kind: body.kind || "analysis",
+        body_html: body.body_html || "",
+        body_markdown: body.body_markdown || "",
+        new_version: Boolean(body.new_version),
+      }),
+    });
+  }
+
+  getExtractionGrid(caseId: string) {
+    return this.request<{
+      columns: Array<{ id: string; label: string }>;
+      rows: Array<{
+        document_id: string;
+        filename: string;
+        doc_kind: string;
+        verified: boolean;
+        fields: Record<string, unknown>;
+        summary?: string;
+      }>;
+    }>(`/api/cases/${caseId}/extraction-grid`);
+  }
+
+  patchExtractionGrid(
+    caseId: string,
+    body: {
+      columns?: Array<{ id: string; label: string }>;
+      cell?: { document_id: string; field_id: string; value: unknown };
+    },
+  ) {
+    return this.request<{
+      columns: Array<{ id: string; label: string }>;
+      rows: Array<{
+        document_id: string;
+        filename: string;
+        doc_kind: string;
+        verified: boolean;
+        fields: Record<string, unknown>;
+        summary?: string;
+      }>;
+    }>(`/api/cases/${caseId}/extraction-grid`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+  }
+
+  createCourtPack(
+    caseId: string,
+    body: {
+      pack_type?: string;
+      work_product_id?: string;
+      include_vault_files?: boolean;
+      submit_review?: boolean;
+    } = {},
+  ) {
+    return this.request<{
+      pack_id: string;
+      filename: string;
+      pack_type: string;
+      review_id?: string | null;
+      bytes: number;
+      message?: string;
+    }>(`/api/cases/${caseId}/court-pack`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  listProcedures() {
+    return this.request<Array<{ id: string; title: string; summary?: string }>>("/api/cases/procedures");
+  }
+
+  runProcedure(caseId: string, procedureId: string, facts = "") {
+    return this.request<Record<string, unknown>>(`/api/cases/${caseId}/procedures/run`, {
+      method: "POST",
+      body: JSON.stringify({ procedure_id: procedureId, facts }),
+    });
+  }
+
+  async legalCodeMap(ref?: string) {
+    const q = ref ? `?ref=${encodeURIComponent(ref)}` : "";
+    const res = await this.request<{
+      ref?: string | null;
+      entries: Array<{
+        id?: string;
+        old_ref: string;
+        new_ref: string;
+        act_pair?: string;
+        notes?: string;
+        source_url?: string;
+        chip?: string;
+      }>;
+    }>(`/api/legal/code-map${q}`);
+    return res.entries || [];
+  }
+
+  listReviews(statusFilter?: string) {
+    const q = statusFilter ? `?status_filter=${encodeURIComponent(statusFilter)}` : "";
+    return this.request<
+      Array<{
+        id: string;
+        kind: string;
+        status: string;
+        case_id?: string | null;
+        integrity_score?: number | null;
+        reviewer_note?: string | null;
+        title?: string | null;
+        created_at: string;
+      }>
+    >(`/api/workspace/reviews${q}`);
+  }
+
+  approveReview(id: string, body: { note?: string; override_integrity?: boolean } = {}) {
+    return this.request(`/api/workspace/reviews/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  rejectReview(id: string, note?: string) {
+    return this.request(`/api/workspace/reviews/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    });
+  }
+
+  async downloadReview(reviewId: string) {
+    const headers = new Headers();
+    const token = this.opts.getAccessToken?.();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const res = await fetch(`${this.opts.baseUrl}/api/workspace/reviews/${reviewId}/download`, {
+      method: "GET",
+      headers,
+    });
+    if (res.status === 401) this.opts.onUnauthorized?.();
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(typeof err.detail === "string" ? err.detail : "Download failed");
+    }
+    const blob = await res.blob();
+    const cd = res.headers.get("Content-Disposition") || "";
+    const match = /filename="?([^"]+)"?/.exec(cd);
+    return { blob, filename: match?.[1] || "ata-export.docx" };
+  }
+
+  voiceDraft(body: {
+    transcript: string;
+    template_id?: string;
+    jurisdiction?: string;
+    language?: string;
+    case_id?: string;
+  }) {
+    return this.request<Record<string, unknown>>("/api/workspace/voice-draft", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  listAudit(limit = 50) {
+    return this.request<
+      Array<{
+        id: string;
+        action: string;
+        resource_type?: string;
+        resource_id?: string;
+        meta?: Record<string, unknown>;
+        created_at: string;
+      }>
+    >(`/api/workspace/audit?limit=${limit}`);
+  }
+
+  listPortals(jurisdiction?: string) {
+    const q = jurisdiction ? `?jurisdiction=${encodeURIComponent(jurisdiction)}` : "";
+    return this.request<Array<{ name: string; url: string; kind: string }>>(`/api/workspace/portals${q}`);
+  }
+
+  legalAid(jurisdiction?: string) {
+    const q = jurisdiction ? `?jurisdiction=${encodeURIComponent(jurisdiction)}` : "";
+    return this.request<Record<string, unknown>>(`/api/workspace/legal-aid${q}`);
+  }
+
+  caseConversations(caseId: string) {
+    return this.request<Array<{ id: string; title: string; language: string; updated_at: string; created_at: string }>>(
+      `/api/workspace/cases/${caseId}/conversations`,
+    );
+  }
+
+  /** Submit export for human-in-loop review (returns review_id, not a file). */
+  async exportDocument(body: {
+    title: string;
+    body_markdown: string;
+    citations?: unknown[];
+    format?: "docx" | "pdf";
+    case_id?: string;
+  }) {
+    return this.request<{
+      review_id: string;
+      status: string;
+      integrity_score?: number;
+      unsupported_count?: number;
+      message?: string;
+    }>("/api/workspace/export", {
+      method: "POST",
+      body: JSON.stringify(body),
     });
   }
 }
