@@ -39,4 +39,4 @@ See [docs/setup.md](docs/setup.md) for local hot-reload and mobile. Progress: [B
 
 ## Vercel (multi-service)
 
-Root [`vercel.json`](vercel.json) deploys **web** (Next.js) + **backend** (FastAPI) as one project. Public routes: `/` → web; `/api`, `/health`, `/ws`, `/docs` → backend. The web service binds `BACKEND_URL` for server-side calls; the browser uses same-origin paths. Local Docker still uses `NEXT_PUBLIC_API_URL=http://localhost:8000`.
+Root [`vercel.json`](vercel.json) deploys **web** (Next.js) + **backend** (FastAPI) as one project. Public routes send `/api`, `/health`, `/languages`, `/trust`, `/ws`, and API docs to the backend; other paths go to the web service. The web service binds `BACKEND_URL` for server-side calls, and the browser uses same-origin paths. Leave `NEXT_PUBLIC_API_URL` unset in Vercel. Vercel does not deploy the local Docker Postgres or Redis containers; configure managed PostgreSQL with pgvector and Redis for the backend service. See [docs/setup.md](docs/setup.md#vercel-deployment).

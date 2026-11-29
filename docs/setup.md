@@ -77,3 +77,29 @@ Point `EXPO_PUBLIC_API_URL` at your machine LAN IP when testing on a device.
 
 - API: `GET http://localhost:8000/health` — includes `llm_provider_configured` and `llm_message`
 - Docs: `http://localhost:8000/docs`
+
+## Vercel deployment
+
+The root `vercel.json` builds the Next.js web and FastAPI backend as Vercel
+services. Its top-level rewrites send `/api/*`, `/health`, `/languages`,
+`/trust`, `/ws/*`, and API documentation routes to FastAPI; remaining paths go
+to Next.js. The web service's `BACKEND_URL` is injected by its service binding.
+Do not set `BACKEND_URL` or a localhost `NEXT_PUBLIC_API_URL` manually in Vercel.
+
+Vercel cannot connect to the Postgres or Redis containers running on your PC.
+Create managed PostgreSQL with the `vector` extension and a managed Redis
+instance, then add these environment variables to the Vercel project for the
+backend service:
+
+- `DATABASE_URL`: SQLAlchemy async URL, e.g. `postgresql+asyncpg://...`
+- `DATABASE_URL_SYNC`: SQLAlchemy sync URL, e.g. `postgresql+psycopg://...`
+- `REDIS_URL`: managed Redis URL (use `rediss://` when the provider requires TLS)
+- `ENVIRONMENT=production`
+- `JWT_SECRET`: a unique, long random value
+- `ATA_DATA_ENCRYPTION_KEY`: a production encryption key/passphrase
+- `GEMINI_API_KEY`: optional, for Gemini-powered answers
+
+Do not use the example `.env` localhost URLs for Vercel. After adding the
+database URLs, run `alembic upgrade head` against the managed database once;
+this creates the tables and the pgvector extension used by the app. Keep the
+database credentials out of source control and chat.
