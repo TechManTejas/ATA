@@ -45,7 +45,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <ConfirmProvider>
               <div className="flex h-[100dvh] flex-col overflow-hidden">
                 <ApiKeyBanner />
-                <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
+                {/* overflow-y-auto so marketing/home can scroll; app shell still uses h-full */}
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{children}</div>
               </div>
             </ConfirmProvider>
           </AuthProvider>
