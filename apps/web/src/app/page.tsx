@@ -62,7 +62,7 @@ export default function Home() {
   const cta = user ? { href: "/talk", label: "Open A.T.A." } : { href: "/register", label: "Start for free" };
 
   return (
-    <div className="bg-app min-h-[100dvh] overflow-x-hidden text-foreground">
+    <div className="bg-app min-h-full overflow-x-hidden text-foreground">
       <header className="glass sticky top-0 z-40 border-b border-border">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
           <Logo />
