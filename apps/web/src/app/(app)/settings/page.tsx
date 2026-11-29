@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Globe2, Loader2, LogOut, Mic, Palette, Shield, ShieldAlert, Volume2 } from "lucide-react";
 import { SUPPORTED_LANGUAGES } from "@ata/shared-types";
 import { api, clearTokens } from "@/lib/api";
+import { resolveApiBaseUrl } from "@/lib/api-base";
 import { useAuth } from "@/lib/auth-context";
 import { getAutoSpeak, setAutoSpeakPref } from "@/lib/events";
 import { Button } from "@/components/ui/button";
@@ -124,9 +125,8 @@ export default function SettingsPage() {
       destructive: true,
     });
     if (!ok) return;
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
     const token = localStorage.getItem("ata_access");
-    await fetch(`${API_URL}/api/auth/me`, {
+    await fetch(`${resolveApiBaseUrl()}/api/auth/me`, {
       method: "DELETE",
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });

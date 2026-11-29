@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { resolveApiBaseUrl } from "@/lib/api-base";
 
 /**
  * Speaks assistant replies aloud.
@@ -48,9 +49,8 @@ export function useTts() {
       if (!plain.trim()) return;
 
       try {
-        const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
         const token = localStorage.getItem("ata_access");
-        const res = await fetch(`${API_URL}/api/speech/tts`, {
+        const res = await fetch(`${resolveApiBaseUrl()}/api/speech/tts`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
