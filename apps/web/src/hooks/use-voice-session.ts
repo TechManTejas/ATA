@@ -43,6 +43,8 @@ export function useVoiceSession({
   const recognitionRef = useRef<RecognitionLike | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const speechLangRef = useRef(speechLang);
+  const transcriptRef = useRef("");
+  const finalizedRef = useRef(false);
 
   const setOscillatingLang = useCallback((locale: string) => {
     speechLangRef.current = locale;
@@ -97,11 +99,19 @@ export function useVoiceSession({
 
   const start = useCallback(async () => {
     setError(null);
+    transcriptRef.current = "";
+    finalizedRef.current = false;
+    setTranscript("");
     try {
       const sid = await ensureSession();
       setState("RECORDING");
       if (!sid.startsWith("local-")) {
-        await transition(sid, "start_recording");
+        const started = await transition(sid, "start_recording");
+        if (!started) {
+          setError("Could not start the voice session. Please try again.");
+          setState("ERROR");
+          return;
+        }
       }
 
       const Recognition = getSpeechRecognition();
@@ -116,6 +126,35 @@ export function useVoiceSession({
         }
         return;
       }
+
+      const finishTranscript = (value: string) => {
+        const finalText = value.trim();
+        if (!finalText || finalizedRef.current) return;
+
+        finalizedRef.current = true;
+        transcriptRef.current = finalText;
+        setTranscript(finalText);
+        syncLanguageFromText(finalText);
+
+        if (sid.startsWith("local-")) {
+          setState("AWAITING_CONFIRMATION");
+          return;
+        }
+
+        void (async () => {
+          const stopped = await transition(sid, "stop_recording");
+          if (!stopped) {
+            setError("Could not finish recording. Please try again.");
+            setState("ERROR");
+            return;
+          }
+          const ready = await transition(sid, "transcript_ready", finalText);
+          if (!ready) {
+            setError("Could not process the transcript. Please try again.");
+            setState("ERROR");
+          }
+        })();
+      };
 
       const recognition = new Recognition();
       // Oscillating locale — never lock forever to hi-IN (forces Devanagari on English)
@@ -136,42 +175,35 @@ export function useVoiceSession({
           else interim += piece;
         }
         const text = (finalText || interim).trim();
+        transcriptRef.current = text;
         setTranscript(text);
         if (finalText.trim()) {
-          setState("AWAITING_CONFIRMATION");
-          syncLanguageFromText(finalText.trim());
-          void (async () => {
-            if (!sid.startsWith("local-")) {
-              await transition(sid, "stop_recording");
-              await transition(sid, "transcript_ready", finalText.trim());
-            }
-          })();
+          finishTranscript(finalText);
         }
       };
       recognition.onerror = (event) => {
         if (event.error === "aborted" || event.error === "no-speech") {
-          setState("IDLE");
+          if (!transcriptRef.current.trim()) {
+            finalizedRef.current = true;
+            setState("IDLE");
+            if (!sid.startsWith("local-")) void transition(sid, "reset");
+          }
           return;
         }
+        finalizedRef.current = true;
         setError(event.error || "Speech recognition failed. You can type instead.");
         setState("ERROR");
         if (!sid.startsWith("local-")) void transition(sid, "error");
       };
       recognition.onend = () => {
-        // Some browsers end without a final flag — promote last transcript
-        setTranscript((current) => {
-          if (current.trim()) {
-            setState((s) => (s === "RECORDING" || s === "TRANSCRIBING" ? "AWAITING_CONFIRMATION" : s));
-            syncLanguageFromText(current.trim());
-            if (!sid.startsWith("local-")) {
-              void transition(sid, "stop_recording");
-              void transition(sid, "transcript_ready", current.trim());
-            }
-          } else {
-            setState((s) => (s === "RECORDING" ? "IDLE" : s));
-          }
-          return current;
-        });
+        const current = transcriptRef.current.trim();
+        if (current) {
+          finishTranscript(current);
+        } else if (!finalizedRef.current) {
+          finalizedRef.current = true;
+          setState("IDLE");
+          if (!sid.startsWith("local-")) void transition(sid, "reset");
+        }
       };
       recognitionRef.current = recognition;
       recognition.start();
@@ -193,6 +225,7 @@ export function useVoiceSession({
     if (sid && !sid.startsWith("local-")) {
       try {
         await api.confirmVoice(sid, transcript);
+        await transition(sid, "process_done_text_only");
       } catch (e) {
         console.warn("voice confirm failed", e);
       }
@@ -206,6 +239,8 @@ export function useVoiceSession({
     if (sid && !sid.startsWith("local-")) {
       await transition(sid, "reject");
     }
+    transcriptRef.current = "";
+    finalizedRef.current = false;
     setTranscript("");
     await start();
   }, [transition, start]);

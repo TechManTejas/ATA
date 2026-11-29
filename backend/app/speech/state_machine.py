@@ -28,7 +28,7 @@ TRANSITIONS: dict[str, dict[str, str]] = {
     },
     "AWAITING_CONFIRMATION": {
         "confirm": "PROCESSING",
-        "reject": "RECORDING",
+        "reject": "IDLE",
         "interrupt": "INTERRUPTED",
         "error": "ERROR",
         "reset": "IDLE",

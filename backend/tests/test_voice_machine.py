@@ -26,3 +26,16 @@ def test_interrupt_to_idle():
     session = SimpleNamespace(state="SPEAKING", transcript=None, meta={})
     assert apply_transition(session, "interrupt") == "INTERRUPTED"
     assert apply_transition(session, "reset") == "IDLE"
+
+
+def test_text_only_completion_allows_a_new_voice_turn():
+    session = SimpleNamespace(state="AWAITING_CONFIRMATION", transcript=None, meta={})
+    assert apply_transition(session, "confirm") == "PROCESSING"
+    assert apply_transition(session, "process_done_text_only") == "IDLE"
+    assert apply_transition(session, "start_recording") == "RECORDING"
+
+
+def test_rejecting_transcript_allows_rerecording():
+    session = SimpleNamespace(state="AWAITING_CONFIRMATION", transcript=None, meta={})
+    assert apply_transition(session, "reject") == "IDLE"
+    assert apply_transition(session, "start_recording") == "RECORDING"
