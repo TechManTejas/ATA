@@ -36,3 +36,7 @@ cp .env.example .env   # optional — placeholders only; never commit real keys
 ```
 
 See [docs/setup.md](docs/setup.md) for local hot-reload and mobile. Progress: [BUILD_STATUS.md](BUILD_STATUS.md).
+
+## Vercel (multi-service)
+
+Root [`vercel.json`](vercel.json) deploys **web** (Next.js) + **backend** (FastAPI) as one project. Public routes: `/` → web; `/api`, `/health`, `/ws`, `/docs` → backend. The web service binds `BACKEND_URL` for server-side calls; the browser uses same-origin paths. Local Docker still uses `NEXT_PUBLIC_API_URL=http://localhost:8000`.

@@ -1,8 +1,7 @@
 "use client";
 
 import { createApiClient } from "@ata/api-client";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+import { resolveApiBaseUrl, resolveWsBaseUrl } from "@/lib/api-base";
 
 export function getTokens() {
   if (typeof window === "undefined") return { access: null, refresh: null };
@@ -23,7 +22,7 @@ export function clearTokens() {
 }
 
 export const api = createApiClient({
-  baseUrl: API_URL,
+  baseUrl: resolveApiBaseUrl(),
   getAccessToken: () => getTokens().access,
   onUnauthorized: () => {
     clearTokens();
@@ -34,6 +33,6 @@ export const api = createApiClient({
 });
 
 export function wsUrl(conversationId: string, token: string) {
-  const base = API_URL.replace(/^http/, "ws");
+  const base = resolveWsBaseUrl();
   return `${base}/ws/conversations/${conversationId}?token=${encodeURIComponent(token)}`;
 }
