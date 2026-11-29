@@ -113,8 +113,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const newChat = () => router.push(`/talk?new=${Date.now()}`);
 
   return (
-    <div className="bg-app h-[100dvh] overflow-hidden text-foreground">
-      <div className="flex h-full">
+    <div className="bg-app h-full min-h-0 overflow-hidden text-foreground">
+      <div className="flex h-full min-h-0">
         {/* Harvey-style slim icon rail */}
         <aside className="relative z-30 hidden h-full w-[56px] shrink-0 flex-col items-center border-r border-border bg-surface py-3 md:flex">
           <Link href="/talk" className="mb-4" title="A.T.A.">

@@ -1,3 +1,6 @@
+# Starts without a `.env` file. Optional root `.env` only overrides keys via ${VAR:-}.
+# API keys are optional — missing keys use StubLLM and the UI banner.
+
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -34,21 +37,44 @@ services:
       context: ../../backend
       dockerfile: Dockerfile
     container_name: ata-api
-    env_file:
-      - ../../.env
-    # API keys / LITELLM_* come from ../../.env via env_file (do not blank them here)
     environment:
-      ENVIRONMENT: development
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      APP_NAME: ${APP_NAME:-A.T.A.}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      API_URL: ${API_URL:-http://localhost:8000}
       DATABASE_URL: postgresql+asyncpg://ata:ata@postgres:5432/ata
       DATABASE_URL_SYNC: postgresql+psycopg://ata:ata@postgres:5432/ata
       REDIS_URL: redis://redis:6379/0
-      JWT_SECRET: dev-docker-jwt-secret-change-me
-      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      JWT_SECRET: ${JWT_SECRET:-dev-docker-jwt-secret-change-me}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-30}
+      JWT_REFRESH_TOKEN_DAYS: ${JWT_REFRESH_TOKEN_DAYS:-14}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       UPLOAD_DIR: /app/uploads
-      DATA_RESIDENCY_REGION: IN
-      # Dev passphrase → Fernet key derived at runtime (set a real key in production)
-      ATA_DATA_ENCRYPTION_KEY: ata-dev-india-encryption-passphrase
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20}
+      DATA_RESIDENCY_REGION: ${DATA_RESIDENCY_REGION:-IN}
+      # Dev passphrase → Fernet key derived at runtime (override in production)
+      ATA_DATA_ENCRYPTION_KEY: ${ATA_DATA_ENCRYPTION_KEY:-ata-dev-india-encryption-passphrase}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
+      LITELLM_MODEL: ${LITELLM_MODEL:-gemini/gemini-flash-latest}
       LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      LLM_WEB_SEARCH: ${LLM_WEB_SEARCH:-true}
+      # Optional AI keys — empty is fine (StubLLM + UI banner)
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SPEECH_STT_PROVIDER: ${SPEECH_STT_PROVIDER:-web_speech}
+      SPEECH_TTS_PROVIDER: ${SPEECH_TTS_PROVIDER:-browser}
+      WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-base}
+      OPENAI_TTS_VOICE: ${OPENAI_TTS_VOICE:-alloy}
+      PIPER_BIN: ${PIPER_BIN:-}
+      PIPER_MODEL: ${PIPER_MODEL:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-60}
     ports:
       - "8000:8000"
     volumes:
@@ -69,12 +95,13 @@ services:
       context: ../..
       dockerfile: apps/web/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:8000
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     container_name: ata-web
     environment:
       NODE_ENV: production
       PORT: "3000"
       HOSTNAME: 0.0.0.0
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     ports:
       - "3000:3000"
     depends_on:

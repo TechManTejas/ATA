@@ -29,11 +29,23 @@ async def health() -> HealthResponse:
         redis_status = "unavailable"
 
     status = "ok" if db_status == "ok" else "degraded"
+    # Only treat as missing when no provider key is configured at all
+    llm_missing = (
+        []
+        if settings.has_llm_provider
+        else ["GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"]
+    )
     return HealthResponse(
         status=status,
         app=settings.app_name,
         environment=settings.environment,
         llm_provider_configured=settings.has_llm_provider,
+        missing_llm_keys=llm_missing,
+        llm_message=(
+            None
+            if settings.has_llm_provider
+            else "API key is not there — add an API key to move forward"
+        ),
         database=db_status,
         redis=redis_status,
         data_region=settings.data_residency_region or "IN",

@@ -6,6 +6,7 @@ import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
 import "@fontsource/space-grotesk/700.css";
 import { AuthProvider } from "@/lib/auth-context";
+import { ApiKeyBanner } from "@/components/layout/api-key-banner";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import { ThemeProvider, themeInitScript } from "@/lib/theme";
 import "./globals.css";
@@ -41,7 +42,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       >
         <ThemeProvider>
           <AuthProvider>
-            <ConfirmProvider>{children}</ConfirmProvider>
+            <ConfirmProvider>
+              <div className="flex h-[100dvh] flex-col overflow-hidden">
+                <ApiKeyBanner />
+                <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
+              </div>
+            </ConfirmProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

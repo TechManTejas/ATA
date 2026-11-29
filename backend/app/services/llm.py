@@ -112,6 +112,7 @@ class StubLLMProvider:
                 "**Disclaimer:** A.T.A. सामान्य कायदेशीर माहिती देते."
             )
         return (
+            "**key not set** — AI API key is not configured. Add `GEMINI_API_KEY` (or OpenAI/Anthropic) in `.env` for live answers.\n\n"
             "**In short:** You can demand your unpaid dues in writing and escalate to the labour authorities.\n\n"
             "**The law:**\n"
             "- Article 21 and Article 23, Constitution of India — right to livelihood; no forced or unpaid labour.\n"
@@ -123,11 +124,12 @@ class StubLLMProvider:
             f"### Jurisdiction\n{jurisdiction}\n\n"
             f"### Resources\n{source_lines}\n\n"
             "### Next steps\nConsult a labour lawyer or your District Legal Services Authority for free legal aid.\n\n"
-            "**Disclaimer:** A.T.A. provides general legal information, not professional counsel."
+            "**Disclaimer:** A.T.A. provides general legal information, not professional counsel. Stub mode — key not set."
         )
 
     def _student(self, user_text: str) -> str:
         return (
+            "**key not set** — configure `GEMINI_API_KEY` for live tutoring.\n\n"
             f"**Learning note on:** {user_text[:200]}\n\n"
             "Indian law spans the Constitution, statutes, rules, and case law. "
             "Always verify primary sources.\n\n"
@@ -137,16 +139,17 @@ class StubLLMProvider:
     def _professional(self, user_text: str) -> str:
         if "Return ONLY valid JSON" in user_text or "Document text:" in user_text or "uploaded image" in user_text.lower():
             return (
-                '{"summary":"Stub analysis of the uploaded case material. Configure an LLM key for live OCR and citations.",'
+                '{"summary":"key not set — stub analysis only. Add GEMINI_API_KEY for live OCR and citations.",'
                 '"document_type":"evidence",'
                 '"key_facts":["Uploaded file received for case research"],'
                 '"provisions":[{"ref":"S. 173(4), BNSS 2023 (old S. 154(3) CrPC)","why":"Escalate if police refuse FIR","confidence":"low"}],'
                 '"articles":[{"ref":"Art. 21, Constitution of India","why":"Fair procedure and access to justice","confidence":"medium"}],'
-                '"next_steps":["Verify facts against the original file","Discuss next steps in Talk with this case selected"],'
-                '"risks":["Stub provider — citations must be verified"],'
+                '"next_steps":["Add an AI API key for full analysis","Verify facts against the original file"],'
+                '"risks":["key not set — citations must be verified"],'
                 '"extracted_text":' + json.dumps(user_text[:1500]) + "}"
             )
         return (
+            "**key not set** — configure `GEMINI_API_KEY` for live research.\n\n"
             f"**Research brief:** {user_text[:200]}\n\n"
             "Verify statutes on India Code and judgments on SCI / High Court portals.\n\n"
             "**Disclaimer:** Not legal advice."

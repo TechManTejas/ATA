@@ -11,16 +11,28 @@ Multilingual, voice-first Indian legal intelligence platform.
 - Backend: FastAPI · LangGraph · LiteLLM
 - Data: PostgreSQL + pgvector · Redis
 
-## Quick start
+## Quick start (hackathon / judges)
 
-See [docs/setup.md](docs/setup.md).
+**No working API keys are required.** Do not commit real keys.
 
 ```bash
-cp .env.example .env   # add GEMINI_API_KEY for live answers
 docker compose up --build
 ```
 
-Opens **web** at http://localhost:3000 and **API** at http://localhost:8000/docs  
-(Postgres + Redis + API + Web — mobile is separate.)
+That starts even **without** a `.env` file. Open:
 
-Track progress in [BUILD_STATUS.md](BUILD_STATUS.md).
+| Service | URL |
+|---------|-----|
+| Web (main screen) | http://localhost:3000 |
+| API docs | http://localhost:8000/docs |
+| Health | http://localhost:8000/health |
+
+- Without AI keys the UI shows a top banner: *API key is not there — add an API key to move forward*
+- Features that need a model respond with **key not set** (StubLLM still keeps Talk / Cases usable)
+- Optional: copy [`.env.example`](.env.example) → `.env` and set `GEMINI_API_KEY` (or OpenAI / Anthropic) for live answers
+
+```bash
+cp .env.example .env   # optional — placeholders only; never commit real keys
+```
+
+See [docs/setup.md](docs/setup.md) for local hot-reload and mobile. Progress: [BUILD_STATUS.md](BUILD_STATUS.md).

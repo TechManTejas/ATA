@@ -14,6 +14,8 @@ class HealthResponse(BaseModel):
     app: str
     environment: str
     llm_provider_configured: bool
+    missing_llm_keys: list[str] = []
+    llm_message: str | None = None
     database: str = "unknown"
     redis: str = "unknown"
     data_region: str = "IN"
